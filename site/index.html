@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#120f0a" />
+    <meta
+      name="description"
+      content="Nexora for Android and Windows. Download the Android preview; the Windows version is in development."
+    />
+    <title>Nexora — اتصال، به سبک تو</title>
+    <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="shield" viewBox="0 0 64 68">
+        <path d="M32 4 57 15v22L32 64 7 37V15Z" />
+        <path d="M20 45V23l24 23V23" />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M5 12h14m-6-6 6 6-6 6" />
+      </symbol>
+      <symbol id="android" viewBox="0 0 24 24">
+        <path
+          d="m7 5-2-3m12 3 2-3M4 12a8 8 0 0 1 16 0v7H4ZM8 19v3m8-3v3M1 12v6m22-6v6"
+        />
+        <path d="M8 9h.01M16 9h.01" />
+      </symbol>
+      <symbol id="window" viewBox="0 0 24 24">
+        <path
+          d="m2 5 9-1v8H2Zm11-1 9-2v10h-9ZM2 14h9v7l-9-1Zm11 0h9v10l-9-2Z"
+        />
+      </symbol>
+      <symbol id="globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <ellipse cx="12" cy="12" rx="4" ry="9" />
+        <path d="M3 12h18M5 6h14M5 18h14" />
+      </symbol>
+      <symbol id="layers" viewBox="0 0 24 24">
+        <path d="m12 3 10 5-10 5L2 8Zm-9 9 9 5 9-5m-18 5 9 5 9-5" />
+      </symbol>
+      <symbol id="route" viewBox="0 0 24 24">
+        <circle cx="5" cy="5" r="2" />
+        <circle cx="19" cy="19" r="2" />
+        <path d="M7 5h9a4 4 0 0 1 0 8H8a4 4 0 0 0 0 8h3M19 17v-5" />
+      </symbol>
+      <symbol id="bolt" viewBox="0 0 24 24">
+        <path d="m14 2-10 12h7l-1 8L21 9h-8Z" />
+      </symbol>
+      <symbol id="qr" viewBox="0 0 24 24">
+        <path d="M3 3h6v6H3Zm12 0h6v6h-6ZM3 15h6v6H3Zm12 0h3v3h3v3h-6Zm6-3v3" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <path d="m5 12 4 4L19 6" />
+      </symbol>
+    </svg>
+    <div class="page-glow" aria-hidden="true"></div>
+    <header class="header wrap">
+      <a class="brand" href="#" aria-label="Nexora"
+        ><span class="brand-mark"
+          ><svg><use href="#shield" /></svg></span
+        ><span>Nexora<span class="brand-dot">.</span></span></a
+      >
+      <nav aria-label="Main navigation">
+        <a href="#features" data-i18n="navFeatures">قابلیت‌ها</a
+        ><a href="#how" data-i18n="navHow">شروع کار</a
+        ><a href="#downloads" data-i18n="navDownload">دانلود</a>
+      </nav>
+      <button
+        class="language"
+        id="language"
+        type="button"
+        aria-label="Switch to English"
+      >
+        <svg><use href="#globe" /></svg><span>English</span>
+      </button>
+    </header>
+    <main>
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="signal-dot"></span
+            ><span data-i18n="eyebrow">NEXORA برای اندروید و ویندوز</span>
+          </div>
+          <h1 id="hero-title">
+            <span data-i18n="heroOne">اتصال،</span><br /><span
+              class="gold"
+              data-i18n="heroTwo"
+              >به سبک تو.</span
+            >
+          </h1>
+          <p class="hero-description" data-i18n="heroDescription">
+            اتصال‌هایت را با Nexora مدیریت کن؛ روی گوشی و به‌زودی روی کامپیوتر.
+            کانفیگت را اضافه کن، سرورت را انتخاب کن و با یک لمس وصل شو.
+          </p>
+          <div class="hero-actions">
+            <a
+              class="button primary android-download"
+              href="downloads/Nexora-Android-2.0.0-preview.apk"
+              download
+              ><svg><use href="#download" /></svg
+              ><span data-i18n="downloadAndroid">دانلود برای اندروید</span
+              ><svg class="button-arrow"><use href="#arrow" /></svg></a
+            ><a class="text-link windows-hero" href="#windows-download"
+              ><svg><use href="#window" /></svg
+              ><span data-i18n="windowsHero">ویندوز؛ به‌زودی</span></a
+            >
+          </div>
+          <div class="release-note">
+            <span class="tiny-dot"></span
+            ><span data-i18n="releaseNote"
+              >نسخه آزمایشی ۲.۰ • اندروید ۷ و بالاتر • ARM</span
+            >
+          </div>
+          <div class="hero-proof">
+            <div class="avatar-mark">
+              <svg><use href="#shield" /></svg>
+            </div>
+            <p data-i18n="heroProof">
+              سرورهای خودت. انتخاب خودت.<br />یک رابط ساده برای همه اتصال‌ها.
+            </p>
+          </div>
+        </div>
+        <div class="hero-visual" aria-label="Nexora Android preview">
+          <div class="orbit orbit-one" aria-hidden="true"></div>
+          <div class="orbit orbit-two" aria-hidden="true"></div>
+          <span class="orbit-star star-one" aria-hidden="true">✦</span
+          ><span class="orbit-star star-two" aria-hidden="true">✧</span>
+          <div class="floating-tag tag-top">
+            <svg><use href="#bolt" /></svg
+            ><span data-i18n="tagControl">کنترل در یک لمس</span
+            ><span class="tag-dot"></span>
+          </div>
+          <div class="phone">
+            <div class="phone-speaker"></div>
+            <div class="phone-status">
+              <span>9:41</span
+              ><span class="status-bars">▮▮▮ <span>▰</span></span>
+            </div>
+            <div class="app-header">
+              <div class="app-logo">
+                <svg><use href="#shield" /></svg>
+              </div>
+              <div>
+                <strong>Nexora</strong
+                ><small data-i18n="phoneMode">حالت VPN</small>
+              </div>
+              <div class="app-header-icons">
+                <svg><use href="#qr" /></svg><span>＋</span>
+              </div>
+            </div>
+            <div class="app-sub">
+              <div class="sub-top">
+                <span class="sub-logo"
+                  ><svg><use href="#shield" /></svg
+                ></span>
+                <div>
+                  <b data-i18n="phoneSub">اشتراک من</b
+                  ><small data-i18n="phoneServers">۲۴ سرور • همین الان</small>
+                </div>
+                <span class="refresh">⟳</span>
+              </div>
+              <div class="meter"><span></span></div>
+              <div class="sub-usage">
+                <bdi>18.00 / 50.00 GB</bdi
+                ><span data-i18n="phoneDays">۲۲ روز مانده</span>
+              </div>
+            </div>
+            <div class="app-connect">
+              <div class="power-ring">
+                <div class="power-core">
+                  <svg><use href="#shield" /></svg>
+                </div>
+              </div>
+              <strong data-i18n="phoneConnect">برای اتصال بزنید</strong
+              ><small data-i18n="phonePrivate">اتصال خصوصی، با یک لمس</small>
+            </div>
+            <div class="app-server">
+              <span class="server-protocol">VLESS</span>
+              <div>
+                <small data-i18n="phoneActive">سرور انتخاب‌شده</small
+                ><b dir="ltr">Germany · Reality</b>
+              </div>
+              <span class="latency">184 <small>ms</small></span
+              ><span class="server-bolt"
+                ><svg><use href="#bolt" /></svg
+              ></span>
+            </div>
+            <div class="app-nav">
+              <span class="active">⌂</span><span>▤</span><span>⚙</span>
+            </div>
+            <div class="phone-home"></div>
+          </div>
+          <div class="floating-tag tag-bottom">
+            <span class="tag-shield"
+              ><svg><use href="#check" /></svg
+            ></span>
+            <div>
+              <strong data-i18n="tagSimple">فقط تو و اتصالت</strong
+              ><small data-i18n="tagSimpleSub">طراحی‌شده برای سادگی</small>
+            </div>
+          </div>
+          <span class="preview-caption" data-i18n="previewCaption"
+            >پیش‌نمایش رابط • اطلاعات نمایشی</span
+          >
+        </div>
+      </section>
+      <div class="protocol-strip">
+        <div class="wrap protocol-inner">
+          <span data-i18n="protocolLabel">یک خانه برای کانفیگ‌هایت</span>
+          <div>
+            <span>VLESS</span><i>✦</i><span>VMess</span><i>✦</i
+            ><span>Trojan</span><i>✦</i><span>Shadowsocks</span><i>✦</i
+            ><span>Hysteria 2</span>
+          </div>
+        </div>
+      </div>
+      <section
+        class="features wrap section"
+        id="features"
+        aria-labelledby="features-title"
+      >
+        <div class="section-heading">
+          <div>
+            <span class="overline" data-i18n="featureOverline"
+              >جزئیات کوچک. تجربه بهتر.</span
+            >
+            <h2 id="features-title" data-i18n="featureTitle">
+              هر چیزی که لازم داری.<br />همان‌جایی که انتظار داری.
+            </h2>
+          </div>
+          <p data-i18n="featureIntro">
+            از اولین کانفیگ تا انتخاب سرور؛ کارهای روزمره‌ات را بدون پیچیدگی
+            انجام بده.
+          </p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature feature-wide">
+            <span class="feature-icon"
+              ><svg><use href="#layers" /></svg></span
+            ><span class="feature-number">01</span>
+            <h3 data-i18n="f1Title">همه اتصال‌ها، یک‌جا</h3>
+            <p data-i18n="f1Body">
+              اشتراک‌ها، لینک‌های تکی و کانفیگ‌های JSON را در یک فهرست مرتب نگه
+              دار. نام‌گذاری کن، جستجو کن و سرورهای محبوبت را ستاره‌دار کن.
+            </p>
+            <div class="mini-list" aria-hidden="true">
+              <div><span>Germany · Reality</span><b>VLESS</b><i>★</i></div>
+              <div><span>Finland · Helsinki</span><b>Trojan</b><i>☆</i></div>
+              <div>
+                <span>Netherlands · Amsterdam</span><b>VMess</b><i>☆</i>
+              </div>
+            </div>
+          </article>
+          <article class="feature">
+            <span class="feature-icon"
+              ><svg><use href="#qr" /></svg></span
+            ><span class="feature-number">02</span>
+            <h3 data-i18n="f2Title">وارد کردن، به روش تو</h3>
+            <p data-i18n="f2Body">
+              با اسکن QR، کلیپ‌بورد، فایل یا لینک اشتراک شروع کن. برای
+              اشتراک‌گذاری هم لینک و QR در دسترس توست.
+            </p>
+            <div class="import-pills" aria-hidden="true">
+              <span>QR</span><span>JSON</span><span>HTTPS</span>
+            </div>
+          </article>
+          <article class="feature">
+            <span class="feature-icon"
+              ><svg><use href="#bolt" /></svg></span
+            ><span class="feature-number">03</span>
+            <h3 data-i18n="f3Title">انتخاب آگاهانه سرور</h3>
+            <p data-i18n="f3Body">
+              پاسخ TCP سرورها را مقایسه کن و سریع‌ترین پاسخ را انتخاب کن. نتیجه
+              تست را کنار هر سرور ببین.
+            </p>
+            <div class="latency-visual" aria-hidden="true">
+              <span style="--w: 47%">184 ms</span
+              ><span style="--w: 67%">268 ms</span
+              ><span style="--w: 86%">342 ms</span>
+            </div>
+          </article>
+          <article class="feature">
+            <span class="feature-icon"
+              ><svg><use href="#route" /></svg></span
+            ><span class="feature-number">04</span>
+            <h3 data-i18n="f4Title">مسیر اتصال را خودت تعیین کن</h3>
+            <p data-i18n="f4Body">
+              برای برنامه‌ها و دامنه‌های دلخواه مسیر مستقیم بگذار، DNS را انتخاب
+              کن و در صورت نیاز مسیر مستقیم ایران را روشن کن.
+            </p>
+            <div class="route-visual" aria-hidden="true">
+              <span>YOU</span><i></i><span>NEXORA</span><i></i
+              ><svg><use href="#globe" /></svg>
+            </div>
+          </article>
+          <article class="feature feature-soft">
+            <span class="feature-icon"
+              ><svg><use href="#shield" /></svg></span
+            ><span class="feature-number">05</span>
+            <h3 data-i18n="f5Title">حریم خصوصی، با کنترل بیشتر</h3>
+            <p data-i18n="f5Body">
+              کانفیگ‌ها روی دستگاهت ذخیره می‌شوند. VPN دائمی و مسدودسازی اتصال
+              بدون VPN را از تنظیمات رسمی اندروید مدیریت کن.
+            </p>
+            <a class="inline-link" href="#faq" data-i18n="privacyLink"
+              >چند نکته پیش از شروع ↙</a
+            >
+          </article>
+        </div>
+      </section>
+      <section class="how section wrap" id="how" aria-labelledby="how-title">
+        <span class="overline" data-i18n="howOverline">از اینجا شروع کن</span>
+        <h2 id="how-title" data-i18n="howTitle">سه قدم تا اتصال بعدی.</h2>
+        <div class="steps">
+          <article>
+            <span>01</span>
+            <h3 data-i18n="s1Title">نصب کن</h3>
+            <p data-i18n="s1Body">
+              فایل APK اندروید را دانلود کن و نصب برنامه از مرورگر یا فایل‌منیجر
+              را اجازه بده.
+            </p>
+          </article>
+          <article>
+            <span>02</span>
+            <h3 data-i18n="s2Title">کانفیگت را اضافه کن</h3>
+            <p data-i18n="s2Body">
+              لینک اشتراک یا کانفیگ را از ارائه‌دهنده‌ات بگیر و با کلیپ‌بورد، QR
+              یا فایل وارد کن.
+            </p>
+          </article>
+          <article>
+            <span>03</span>
+            <h3 data-i18n="s3Title">به سبک خودت وصل شو</h3>
+            <p data-i18n="s3Body">
+              سرور را انتخاب کن، دکمه اتصال را بزن و درخواست مجوز VPN اندروید را
+              تأیید کن.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section
+        class="download-section wrap section"
+        id="downloads"
+        aria-labelledby="download-title"
+      >
+        <div class="download-intro">
+          <span class="overline" data-i18n="downloadOverline"
+            >همراه اتصال بعدی تو</span
+          >
+          <h2 id="download-title" data-i18n="downloadTitle">
+            Nexora را با خودت ببر.
+          </h2>
+          <p data-i18n="downloadIntro">
+            فعلاً برای اندروید. نسخه ویندوز در حال آماده‌سازی است.
+          </p>
+        </div>
+        <div class="platforms">
+          <article class="platform android-platform">
+            <div class="platform-top">
+              <svg><use href="#android" /></svg
+              ><span class="badge" data-i18n="preview">نسخه آزمایشی</span>
+            </div>
+            <h3>Android</h3>
+            <p data-i18n="androidDetails">
+              نسخه ۲.۰.۰ • اندروید ۷ به بالا<br />ARM64 و ARMv7 • فایل APK
+            </p>
+            <a
+              class="button primary android-download"
+              href="downloads/Nexora-Android-2.0.0-preview.apk"
+              download
+              ><span data-i18n="directDownload">دانلود مستقیم APK</span
+              ><svg><use href="#download" /></svg
+            ></a>
+            <a
+              class="github-download"
+              href="https://github.com/hamidkiller-u/nexora-android/releases/tag/v2.0.0-preview"
+              target="_blank"
+              rel="noopener"
+              data-i18n="githubDownload"
+              >دریافت از گیت‌هاب (نیاز به ورود)</a
+            >
+            <small data-i18n="androidPreviewNote"
+              >پیش‌انتشار؛ اتصال روی گوشی ARM نیاز به تست نهایی دارد.</small
+            >
+          </article>
+          <article class="platform windows-platform" id="windows-download">
+            <div class="platform-top">
+              <svg><use href="#window" /></svg
+              ><span class="badge muted" data-i18n="comingSoon">به‌زودی</span>
+            </div>
+            <h3>Windows</h3>
+            <p data-i18n="windowsDetails">
+              همان Nexora، روی دسکتاپ تو.<br />نسخه ویندوز در حال توسعه است.
+            </p>
+            <button
+              class="button unavailable"
+              disabled
+              data-i18n="windowsPreparing"
+            >
+              در حال آماده‌سازی</button
+            ><small data-i18n="windowsNote"
+              >لینک دانلود پس از آماده‌شدن نسخه اضافه می‌شود.</small
+            >
+          </article>
+        </div>
+      </section>
+      <section class="faq section wrap" id="faq">
+        <div>
+          <span class="overline" data-i18n="faqOverline"
+            >قبل از اولین اتصال</span
+          >
+          <h2 data-i18n="faqTitle">چند سؤال کوتاه.</h2>
+        </div>
+        <div class="faq-list">
+          <details open>
+            <summary data-i18n="q1">
+              آیا Nexora همراه با سرور ارائه می‌شود؟
+            </summary>
+            <p data-i18n="a1">
+              Nexora یک کلاینت مدیریت اتصال است و سرور آماده یا اشتراک فروشی
+              همراهش نیست. برای اتصال، کانفیگ یا لینک اشتراک معتبر از
+              ارائه‌دهنده خودت لازم داری.
+            </p>
+          </details>
+          <details>
+            <summary data-i18n="q2">
+              می‌توانم نسخه قدیمی را مستقیم آپدیت کنم؟
+            </summary>
+            <p data-i18n="a2">
+              این نسخه با کلید امضای جدید ساخته شده است. اگر Nexora 1.0.1 را
+              داری، ابتدا از کانفیگ‌هایت خروجی بگیر؛ ممکن است لازم باشد نسخه
+              قبلی را حذف و نسخه جدید را نصب کنی.
+            </p>
+          </details>
+          <details>
+            <summary data-i18n="q3">
+              عدد پینگ دقیقاً چه چیزی را نشان می‌دهد؟
+            </summary>
+            <p data-i18n="a3">
+              این عدد، زمان برقراری اتصال TCP به آدرس سرور است؛ سرعت دانلود یا
+              موفقیت اتصال VPN را تضمین نمی‌کند. برنامه برای نمایش وضعیت متصل،
+              دسترسی HTTPS را از داخل پروکسی بررسی می‌کند.
+            </p>
+          </details>
+          <details>
+            <summary data-i18n="q4">
+              آیا نسخه‌های دیگری هم در راه هستند؟
+            </summary>
+            <p data-i18n="a4">
+              در حال حاضر دانلود اندروید در این صفحه قرار دارد. نسخه ویندوز در
+              حال آماده‌سازی است و پس از آماده‌شدن به همین صفحه اضافه می‌شود.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="footer wrap">
+      <a class="brand" href="#"
+        ><span class="brand-mark"
+          ><svg><use href="#shield" /></svg></span
+        ><span>Nexora<span class="brand-dot">.</span></span></a
+      >
+      <p data-i18n="footer">اتصال، به سبک تو.</p>
+      <span>© <span id="year">2026</span> Nexora</span>
+    </footer>
+  </body>
+</html>

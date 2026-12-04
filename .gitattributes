@@ -1,0 +1,17 @@
+* text=auto
+gradlew text eol=lf
+*.sh text eol=lf
+*.java text eol=lf
+*.xml text eol=lf
+*.gradle text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.dat -text -diff
+*.so -text -diff
+*.jar -text -diff
+*.apk -text -diff
+*.png -text -diff
+*.zip -text -diff
