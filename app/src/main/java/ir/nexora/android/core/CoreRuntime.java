@@ -19,7 +19,7 @@ public final class CoreRuntime {
     Seq.setContext(c.getApplicationContext());
     File dir = new File(c.getFilesDir(), "core");
     if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("STORAGE");
-    for (String name : new String[] {"geoip.dat", "geosite.dat"}) {
+    for (String name : new String[] {"geoip.dat", "geosite.dat", "ir.srs", "ads.srs", "adult.srs"}) {
       File target = new File(dir, name);
       if (target.exists()) continue;
       File temp = new File(dir, name + ".tmp");

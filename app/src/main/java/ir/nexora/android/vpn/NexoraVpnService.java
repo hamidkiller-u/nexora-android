@@ -105,8 +105,7 @@ public final class NexoraVpnService extends VpnService {
       if (!(coreLeased = CoreRuntime.LEASE.tryAcquire())) throw new IOException("Core busy");
       CoreRuntime.initialize(this);
       nativeReady = true;
-      String config = ConfigBuilder.build(p, store.prefs).toString();
-      Tunnel.start(config);
+      EngineRuntime.start(this, p, store.prefs);
       if (cancelled(token)) return;
 
       Builder builder =
@@ -152,11 +151,20 @@ public final class NexoraVpnService extends VpnService {
           worker.scheduleWithFixedDelay(
               () -> {
                 try {
-                  if (!Tunnel.isRunning() || !Tunnel.isTunnelRunning())
+                  if (!EngineRuntime.isRunning() || !Tunnel.isTunnelRunning())
                     throw new IOException("موتور اتصال متوقف شد");
-                  JSONObject traffic = new JSONObject(Tunnel.traffic());
-                  up = traffic.optLong("up", traffic.optLong("uplink"));
-                  down = traffic.optLong("down", traffic.optLong("downlink"));
+                  // The recovered Xray stats API is unavailable while TUIC owns the proxy.
+                  // A counter failure must not tear down an otherwise healthy VPN.
+                  if (SingBoxRuntime.isActive()) {
+                    if (!isSocksListening(store.prefs.getInt("socksPort", 10808)))
+                      throw new IOException("Proxy listener stopped");
+                  } else {
+                    try {
+                      JSONObject traffic = new JSONObject(Tunnel.traffic());
+                      up = traffic.optLong("up", traffic.optLong("uplink"));
+                      down = traffic.optLong("down", traffic.optLong("downlink"));
+                    } catch (Exception unavailableCounters) { up = 0; down = 0; }
+                  }
                   sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
                 } catch (Throwable e) {
                   generation.incrementAndGet();
@@ -253,6 +261,15 @@ public final class NexoraVpnService extends VpnService {
     }
   }
 
+  private static boolean isSocksListening(int port) {
+    try (Socket socket = new Socket()) {
+      socket.connect(new InetSocketAddress("127.0.0.1", port), 500);
+      return true;
+    } catch (IOException ignored) {
+      return false;
+    }
+  }
+
   private void cleanup() {
     if (monitor != null) {
       monitor.cancel(false);
@@ -264,7 +281,7 @@ public final class NexoraVpnService extends VpnService {
       } catch (Throwable ignored) {
       }
       try {
-        Tunnel.stop();
+        EngineRuntime.stop();
       } catch (Throwable ignored) {
       }
     }

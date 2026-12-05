@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 201,
+  "latestVersionCode": 202,
   "minimumVersionCode": 0,
-  "versionName": "2.1.0-preview",
+  "versionName": "2.1.0",
   "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.1.0-preview.apk",
-  "notesFa": "نسخه آزمایشی جدید با تم‌های اختیاری، زبان فارسی و انگلیسی و تست واقعی اتصال.",
-  "notesEn": "New preview with optional themes, Persian and English, and real connection quality checks."
+  "notesFa": "ساخت ۲۰۲: TUIC و DNSTT، Fragment اختیاری، منبع رایگان و اصلاح تست کیفیت و DNS.",
+  "notesEn": "Build 202: TUIC and DNSTT, optional TLS fragmentation, community source and quality/DNS fixes."
 }

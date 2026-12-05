@@ -18,7 +18,7 @@ jobs:
           packages: platform-tools
       - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew assembleDebug testDebugUnitTest lintDebug
+      - run: chmod +x gradlew && ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug
       - uses: actions/upload-artifact@v4
         with:
           name: nexora-debug-and-reports

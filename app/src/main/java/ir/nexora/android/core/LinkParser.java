@@ -76,7 +76,8 @@ public final class LinkParser {
     if (sep < 0) throw new IllegalArgumentException("لینک کانفیگ معتبر نیست");
     String proto = raw.substring(0, sep).toLowerCase(Locale.ROOT);
     if (proto.equals("hy2")) proto = "hysteria2";
-    if (!Arrays.asList("vless", "vmess", "trojan", "ss", "hysteria2").contains(proto))
+    if (proto.equals("dnstt")) return DnsttConfig.parse(raw);
+    if (!Arrays.asList("vless", "vmess", "trojan", "ss", "hysteria2", "tuic").contains(proto))
       throw new IllegalArgumentException("پروتکل پشتیبانی نمی‌شود");
     if (proto.equals("vmess")) {
       JSONObject v = new JSONObject(unbase64(raw.substring(sep + 3).split("#", 2)[0]));
@@ -97,6 +98,12 @@ public final class LinkParser {
     checkPort(port);
     String auth = decode(u.getRawUserInfo());
     if (proto.equals("vless")) UUID.fromString(auth);
+    if (proto.equals("tuic")) {
+      String[] credentials = auth.split(":", 2);
+      if (credentials.length != 2 || credentials[1].isEmpty())
+        throw new IllegalArgumentException("اطلاعات TUIC ناقص است");
+      UUID.fromString(credentials[0]);
+    }
     if (proto.equals("ss")) {
       if (!auth.contains(":")) auth = unbase64(auth);
       if (!auth.contains(":")) throw new IllegalArgumentException("رمز Shadowsocks ناقص است");
@@ -145,6 +152,9 @@ public final class LinkParser {
   }
 
   public static JSONObject outbound(Profile p) throws Exception {
+    if (p.protocol.equals("dnstt")) return DnsttConfig.outbound(p);
+    if (p.protocol.equals("tuic"))
+      throw new IllegalArgumentException("TUIC requires the sing-box engine");
     if (p.protocol.equals("json"))
       return new JSONObject(
               new JSONObject(p.raw).getJSONArray("outbounds").getJSONObject(0).toString())

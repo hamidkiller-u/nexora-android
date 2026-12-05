@@ -2,7 +2,7 @@
 
 نسخه بازسازی‌شده اندروید با سورس قابل ویرایش، رابط فارسی تیره و طلایی، و صفحه معرفی و دانلود فارسی/انگلیسی.
 
-**وضعیت: پیش‌انتشار 2.1.0؛ آماده انتشار عمومی نیست.** رابط و تست‌های منطق قابل ساخت هستند. موتور ARM از APK ارائه‌شده بازیابی شده و اتصال واقعی روی گوشی ARM هنوز باید تأیید شود. موتور روی ترجمه ARM شبیه‌ساز x86 کرش می‌کند؛ برنامه اکنون این محیط را پیش از بارگذاری موتور تشخیص می‌دهد.
+**وضعیت: پیش‌انتشار 2.1.0، ساخت 202؛ نسخه پایدار تأییدشده روی گوشی ARM نیست.** رابط و تست‌های منطق قابل ساخت هستند. موتور ARM از APK ارائه‌شده بازیابی شده و اتصال واقعی روی گوشی ARM هنوز باید تأیید شود. موتور روی ترجمه ARM شبیه‌ساز x86 کرش می‌کند؛ برنامه اکنون این محیط را پیش از بارگذاری موتور تشخیص می‌دهد.
 
 ## Build
 
@@ -26,12 +26,15 @@ The script reads passwords into process environment variables and clears them af
 
 - Native Java Android UI, Persian RTL, vector brand mark, stateful connection control.
 - VLESS/Reality, VMess, Trojan, Shadowsocks, Hysteria 2 link parsing; WebSocket, gRPC, XHTTP and HTTP Upgrade configuration generation. Protocol connectivity remains subject to ARM device testing.
+- TUIC profiles use sing-box 1.14.7 through the Android libbox AAR; other imported V2Ray profiles continue to use the recovered Xray core. The sing-box Android wrapper is GPL-3.0; review the bundled notice and source-distribution obligations before publishing an APK.
+- Settings include one public free subscription source, operated by Free Nodes Radar. Public servers are third-party operated, may disappear, and are not endorsed or monitored by Nexora.
 - HTTPS subscriptions with redirect restrictions, timeouts, a 4 MiB limit, usage/expiry headers, and preservation of existing servers on fetch failure.
 - Clipboard, local text/JSON files, incoming share intents, QR import and QR/link export.
 - Atomic local persistence, server search, favorites, rename/edit/delete, subscription management.
 - HTTPS response testing through the native proxy: median of three attempts, variation and failed requests. Optional bounded download throughput (up to 1 MiB); maximum three speed-test candidates. These are momentary estimates, not guarantees.
 - Android foreground VPN service, stop notification, cancellation, core monitoring, IPv6 capture, per-app exclusions.
 - DNS selection, direct domain routing, Iranian IP/.ir direct routes, optional advertisement domain blocking.
+- Optional Xray TLS ClientHello fragmentation for compatible TLS/REALITY VLESS, VMess and Trojan profiles. This is an experimental transport setting, may reduce speed, and does not guarantee DPI bypass; Hysteria 2 and imported custom JSON are not modified.
 - Tunnel ready and HTTPS-verified connectivity are distinct states. A failed verification endpoint does not tear down a manually started tunnel; automatic best-server connection still requires verification.
 - Quick Settings tile and Android’s own always-on/block-without-VPN settings.
 
@@ -60,4 +63,17 @@ Serve that directory on any static web host. The download works at `downloads/Ne
 
 Application/UI/parser/service sources were reconstructed as a maintainable Android project; the supplied Windows backup was read as a feature reference and was not modified. The native `libgojni.so` binaries and geodata came from the user-provided APK. Their Go implementation was **not recovered as source**. See [native dependency notes](docs/NATIVE-CORE.md) before distribution or engine upgrades.
 
-See [validation](docs/VALIDATION.md), [feature parity](docs/FEATURE-PARITY.md), and [signing](docs/SIGNING.md). No license is assigned to the user’s application code by this reconstruction.
+See [validation](docs/VALIDATION.md), [feature parity](docs/FEATURE-PARITY.md), and [signing](docs/SIGNING.md). Nexora application code is distributed under GPL-3.0 (see LICENSE). Third-party components retain their own licenses. The recovered native wrapper still lacks corresponding source; do not describe this repository as a fully reproducible native-core distribution.
+
+## Build 202 completion
+
+- Android version stays **2.1.0**, versionCode **202** so the previous 201 installation can update using the same signing key.
+- DNSTT: native TCP tunnel, public-key/domain/resolver form, link/QR/subscription import and explicit UDP limitations. See [DNSTT guide](docs/DNSTT-fa.md).
+- TUIC uses the same engine dispatcher for quality tests and VPN; custom proxy ports, bootstrap DNS, direct domains, Iranian routes, ads/adult rule sets and DNS strategy are applied.
+- Xray TLS fragmentation is the optional anti-DPI tool; no universal bypass guarantee is made.
+- Public feed is opt-in from Add connection or subscription settings; profiles are never bundled as working private servers.
+- Android intent handling recognizes TUIC and DNSTT. Android 7 process cleanup is supported.
+- DNSTT source and vendored dependencies, upstream sing-box 1.14.7 source and the libbox Java wrapper are included under `native/`. Upstream source is preserved, but the libbox binary has not been reproduced from it. Recovered Xray/tun2socks JNI wrapper source remains unavailable.
+- The Worker streams the APK from bounded static parts with HTTP range/HEAD/ETag support. Use `python scripts/prepare-download.py <signed-apk> site/downloads` before deployment. Ordinary static-host bundles can continue using `scripts/prepare-site.ps1` and a complete APK file.
+
+The native engines run in separate Android processes: the VPN/main process owns recovered Xray/tun2socks; a private bound `:singbox` process owns libbox. The Gradle preparation task removes duplicate `go.*` classes from the prebuilt AAR and keeps the application bridge, which selects one native library per process.

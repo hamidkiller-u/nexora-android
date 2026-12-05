@@ -25,7 +25,7 @@ public final class SubscriptionClient {
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(15000);
-        c.setRequestProperty("User-Agent", "Nexora/2.0 (Android)");
+        c.setRequestProperty("User-Agent", "Nexora/2.1 (Android)");
         c.setRequestProperty("Accept", "text/plain, application/json");
         int status = c.getResponseCode();
         if (status >= 300 && status < 400) {

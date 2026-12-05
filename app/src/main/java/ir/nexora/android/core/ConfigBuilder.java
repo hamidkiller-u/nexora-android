@@ -15,7 +15,8 @@ public final class ConfigBuilder {
             prefs.getBoolean("iran", false),
             prefs.getBoolean("ads", false),
             prefs.getString("dns", "1.1.1.1"),
-            prefs.getString("bypass", ""));
+            prefs.getString("bypass", ""),
+            prefs.getBoolean("fragmentTls", false));
     String listen = prefs.getBoolean("lan", false) ? "0.0.0.0" : "127.0.0.1";
     JSONArray in = root.getJSONArray("inbounds");
     in.getJSONObject(0).put("listen", listen).put("port", prefs.getInt("socksPort", SOCKS_PORT));
@@ -40,6 +41,12 @@ public final class ConfigBuilder {
 
   public static JSONObject build(
       Profile p, boolean iranDirect, boolean blockAds, String dns, String bypass) throws Exception {
+    return build(p, iranDirect, blockAds, dns, bypass, false);
+  }
+
+  public static JSONObject build(
+      Profile p, boolean iranDirect, boolean blockAds, String dns, String bypass,
+      boolean fragmentTls) throws Exception {
     JSONObject root = p.protocol.equals("json") ? new JSONObject(p.raw) : new JSONObject();
     JSONArray outs =
         p.protocol.equals("json")
@@ -58,6 +65,35 @@ public final class ConfigBuilder {
       outs.put(new JSONObject().put("tag", "block").put("protocol", "blackhole"));
     if (!tags.contains("dns-out"))
       outs.put(new JSONObject().put("tag", "dns-out").put("protocol", "dns"));
+    if (fragmentTls && supportsTlsFragment(p)) {
+      JSONObject proxy = null;
+      for (int i = 0; i < outs.length(); i++) {
+        JSONObject candidate = outs.getJSONObject(i);
+        if (candidate.optString("tag").equals("proxy")) {
+          proxy = candidate;
+          break;
+        }
+      }
+      if (proxy != null) {
+        JSONObject stream = proxy.optJSONObject("streamSettings");
+        if (stream != null) {
+          stream.put("sockopt", new JSONObject().put("dialerProxy", "nexora-fragment"));
+          outs.put(
+              new JSONObject()
+                  .put("tag", "nexora-fragment")
+                  .put("protocol", "freedom")
+                  .put(
+                      "settings",
+                      new JSONObject()
+                          .put(
+                              "fragment",
+                              new JSONObject()
+                                  .put("packets", "tlshello")
+                                  .put("length", "1-3")
+                                  .put("interval", "1-5"))));
+        }
+      }
+    }
     root.put("outbounds", outs).put("log", new JSONObject().put("loglevel", "warning"));
     root.put("stats", new JSONObject())
         .put(
@@ -88,9 +124,10 @@ public final class ConfigBuilder {
                                 new JSONArray(Arrays.asList("http", "tls", "quic"))))));
     root.put(
         "dns",
-        new JSONObject().put("servers", new JSONArray().put(dns)).put("queryStrategy", "UseIPv4"));
+        new JSONObject().put("servers", new JSONArray().put(p.protocol.equals("dnstt") ? "tcp://" + dns : dns)).put("queryStrategy", "UseIPv4"));
     JSONArray rules = new JSONArray();
     rules.put(rule("dns-out").put("inboundTag", new JSONArray().put("socks-in")).put("port", "53"));
+    if (p.protocol.equals("dnstt")) rules.put(rule("block").put("network", "udp"));
     if (blockAds)
       rules.put(rule("block").put("domain", new JSONArray().put("geosite:category-ads-all")));
     rules.put(rule("direct").put("ip", new JSONArray().put("geoip:private")));
@@ -112,5 +149,15 @@ public final class ConfigBuilder {
 
   private static JSONObject rule(String target) throws Exception {
     return new JSONObject().put("type", "field").put("outboundTag", target);
+  }
+
+  private static boolean supportsTlsFragment(Profile p) throws Exception {
+    if (!(p.protocol.equals("vless") || p.protocol.equals("vmess") || p.protocol.equals("trojan")))
+      return false;
+    JSONObject outbound = LinkParser.outbound(p);
+    JSONObject stream = outbound.optJSONObject("streamSettings");
+    if (stream == null) return false;
+    String security = stream.optString("security", "none");
+    return security.equals("tls") || security.equals("reality");
   }
 }

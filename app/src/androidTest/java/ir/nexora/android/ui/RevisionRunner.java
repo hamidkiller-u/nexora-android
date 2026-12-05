@@ -143,6 +143,11 @@ public final class RevisionRunner extends Instrumentation {
       runOnMainSync(transfer::finish);
       runOnMainSync(() -> activity.importDialog(""));
       shot("revision-add-fa");
+      sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+      runOnMainSync(() -> activity.dnsttProfile());
+      shot("revision-dnstt-fa");
+      check(activity.parseImports("dnstt://" + "0101010101010101010101010101010101010101010101010101010101010101" + "@t.example.org?resolver=1.1.1.1:53").get(0).protocol.equals("dnstt"), "DNSTT uses the normal import path");
+      check(activity.parseImports("tuic://11111111-1111-4111-8111-111111111111:secret@example.org:443").get(0).protocol.equals("tuic"), "TUIC uses the normal import path");
       result.putString("stream", "Passed " + checks + " revision checks.\n");
       finish(Activity.RESULT_OK, result);
     } catch (Throwable error) {

@@ -752,6 +752,28 @@ public final class MainActivity extends Activity {
         });
   }
 
+  void addFreeConfigurations() {
+    new AlertDialog.Builder(this)
+        .setTitle(tx("منبع رایگان و عمومی", "Free public source"))
+        .setMessage(
+            tx(
+                "Free Nodes Radar یک منبع مستقل جامعه‌محور است و توسط Nexora اداره نمی‌شود. سرورهای رایگان ممکن است قطع شوند و گرداننده سرور می‌تواند مقصدهای اتصال را ببیند. برای کار بانکی، ایمیل یا حساب‌های حساس از آن‌ها استفاده نکن.",
+                "Free Nodes Radar is an independent community source, not operated by Nexora. Free servers may go offline, and their operators can see connection destinations. Avoid banking, email, and sensitive accounts on them."))
+        .setPositiveButton(
+            tx("افزودن اشتراک", "Add subscription"),
+            (dialog, which) ->
+                fetch("https://radarhub.top/v2ray.txt", "Free Nodes Radar", null))
+        .setNeutralButton(
+            tx("بازکردن منبع", "Open source"),
+            (dialog, which) ->
+                startActivity(
+                    new Intent(
+                        Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://github.com/nodesradar/nodesradar-en"))))
+        .setNegativeButton(tx("انصراف", "Cancel"), null)
+        .show();
+  }
+
   void refreshGroup(JSONObject g) {
     if (g.optString("url").isEmpty()) {
       toast(tx("این گروه دستی است و آدرس ساب ندارد", "This manual group has no subscription URL"));
@@ -1357,8 +1379,17 @@ public final class MainActivity extends Activity {
         content,
         "plus",
         tx("لینک اشتراک یا کانفیگ", "Subscription or configuration"),
-        "VLESS · VMess · Trojan · Shadowsocks · Hysteria 2",
+        "VLESS · Reality · Hysteria 2 · Trojan · Shadowsocks · TUIC · DNSTT",
         () -> rawImportDialog(""));
+    addImportChoice(
+        content, "plus", "DNSTT",
+        tx("دامنه تونل، کلید عمومی و DNS", "Tunnel domain, public key and DNS"),
+        this::dnsttProfile);
+    addImportChoice(
+        content,
+        "servers",
+        tx("کانفیگ رایگان", "Free configurations"),
+        tx("افزودن منبع عمومی", "Add public source"), this::addFreeConfigurations);
     addImportChoice(
         content,
         "qr",
@@ -1427,6 +1458,29 @@ public final class MainActivity extends Activity {
         });
     box.addView(c);
     gap(box, 8);
+  }
+
+  void dnsttProfile() {
+    LinearLayout form = column();
+    form.setPadding(dp(22), dp(12), dp(22), dp(12));
+    EditText domain = input(tx("دامنه تونل", "Tunnel domain"), "", false),
+        key = input(tx("کلید عمومی ۶۴ کاراکتری", "64-character public key"), "", false),
+        resolver = input("DNS IP:port", "1.1.1.1:53", false);
+    form.addView(domain); form.addView(key); form.addView(resolver);
+    form.addView(text(tx("سرور DNSTT باید به SOCKS5 بدون رمز متصل باشد. انتقال TCP و DNS از TCP؛ UDP عمومی پشتیبانی نمی‌شود.",
+        "Your DNSTT server must forward to a SOCKS5 service without authentication. TCP and DNS over TCP; general UDP is unavailable."), 12, MUTED, false));
+    AlertDialog dialog = new AlertDialog.Builder(this).setTitle("DNSTT")
+        .setView(form).setNegativeButton(tx("لغو", "Cancel"), null)
+        .setPositiveButton(tx("افزودن", "Add"), null).create();
+    dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+      try {
+        String link = "dnstt://" + key.getText().toString().trim() + "@" + domain.getText().toString().trim()
+            + "?resolver=" + java.net.URLEncoder.encode(resolver.getText().toString().trim(), "UTF-8");
+        LinkParser.parse(link);
+        dialog.dismiss(); rawImportDialog(link);
+      } catch (Exception error) { toast(tx("دامنه، کلید عمومی یا DNS معتبر نیست", "Invalid domain, public key or DNS")); }
+    }));
+    dialog.show();
   }
 
   void manualProfile() {
@@ -1675,6 +1729,13 @@ public final class MainActivity extends Activity {
       case "connection":
         section(
             list, tx("تست کیفیت اینترنت از داخل اتصال", "Quality measured through the connection"));
+        toggle(
+            list,
+            tx("Fragment کردن TLS ClientHello", "Fragment TLS ClientHello"),
+            tx(
+                "برای VLESS، VMess و Trojan سازگار؛ ممکن است سرعت را کم کند و دورزدن فیلتر را تضمین نمی‌کند",
+                "For compatible VLESS, VMess and Trojan profiles; may reduce speed and does not guarantee DPI bypass"),
+            "fragmentTls");
         setting(
             list,
             tx("معیار بهترین سرور", "Best server criterion"),
@@ -1825,6 +1886,11 @@ public final class MainActivity extends Activity {
             tx("افزودن اتصال", "Add connection"),
             "QR · Clipboard · JSON · OpenVPN · WireGuard · SSH",
             () -> importDialog(""));
+        setting(
+            list,
+            tx("منبع کانفیگ رایگان", "Free configuration source"),
+            tx("Free Nodes Radar · اشتراک عمومی جامعه‌محور", "Free Nodes Radar · public community feed"),
+            this::addFreeConfigurations);
         toggle(
             list,
             tx("به‌روزرسانی خودکار هنگام بازشدن", "Refresh subscriptions on app open"),
@@ -1951,7 +2017,7 @@ public final class MainActivity extends Activity {
         false,
         v -> {
           int n = Integer.parseInt(v);
-          if (n < 1024
+          if (n == DnsttConfig.PORT || n < 1024
               || n > 65535
               || n
                   == store.prefs.getInt(

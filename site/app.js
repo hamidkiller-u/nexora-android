@@ -1,14 +1,26 @@
 "use strict";
 const translations = {
   en: {
+    teaserTitle: "Meet Nexora",
+    teaserBody: "A professional VPN client for Android. Your configurations and routes, under your control.",
+    sourceDownload: "Download application source and GPL resources ↙",
+    controlTitle: "More control. For different networks.",
+    controlIntro: "Choose the right tools for each connection.",
+    dpiText: "Optional TLS fragmentation for compatible Xray profiles. An option for restricted networks; results depend on the network and server.",
+    dnsttText: "Bring a tunnel domain, public key and DNS resolver. Encrypted TCP tunneling requires a DNSTT server forwarding to SOCKS5. No general UDP relay.",
+    splitTitle: "Your traffic. Your rules.",
+    splitText: "Split tunneling for apps and domains, direct Iranian routes and your preferred DNS, applied to the selected engine.",
+    freeTitle: "A free configuration source",
+    freeText: "Import the community Free Nodes Radar feed from Add connection or subscription settings. Server quality and availability are not guaranteed.",
+    freeLink: "Visit the source ↗",
     navFeatures: "Features",
     navHow: "Getting started",
     navDownload: "Download",
-    eyebrow: "NEXORA FOR ANDROID & WINDOWS",
+    eyebrow: "PROFESSIONAL VPN CLIENT / ANDROID",
     heroOne: "Your connection.",
     heroTwo: "Your way.",
     heroDescription:
-      "Manage your connections with Nexora. On your phone today, and soon on your desktop. Add your configuration, choose a server, and connect with one tap.",
+      "A professional VPN client powered by Xray and sing-box. From Reality and TUIC to DNS tunneling, manage your configurations, routes and connections in one place. Windows is coming soon.",
     downloadAndroid: "Download for Android",
     windowsHero: "Windows · Coming soon",
     githubDownload: "Get it on GitHub (sign-in required)",
@@ -75,7 +87,7 @@ const translations = {
     faqOverline: "BEFORE YOUR FIRST CONNECTION",
     faqTitle: "A few quick answers.",
     q1: "Does Nexora include VPN servers?",
-    a1: "Nexora is a connection management client. It does not include ready-made servers or sell subscriptions. You will need a valid configuration or subscription link from your own provider.",
+    a1: "Nexora is a VPN client. Import your own configuration or the optional free community feed. Those servers are not operated by Nexora; availability and quality are not guaranteed.",
     q2: "Can I update my old installation directly?",
     a2: "This release uses a new signing key. If you have Nexora 1.0.1 installed, export your configurations first. You must remove the old version before installing this one.",
     q3: "What does the latency number actually measure?",
@@ -125,8 +137,8 @@ function setLanguage(language) {
     english ? "تغییر زبان به فارسی" : "Switch to English",
   );
   document.querySelector('meta[name="description"]').content = english
-    ? "Nexora for Android and Windows. Download the Android preview; Windows is in development."
-    : "Nexora برای اندروید و ویندوز؛ دانلود نسخه آزمایشی اندروید و معرفی نسخه ویندوز در حال توسعه.";
+    ? "Nexora professional VPN client for Android: Xray, sing-box, Reality, TUIC and DNSTT. Windows is coming soon."
+    : "Nexora، کلاینت حرفه‌ای VPN اندروید با Xray و sing-box، Reality، TUIC و DNSTT. ویندوز به‌زودی.";
   document.title = english
     ? "Nexora — Your connection. Your way."
     : "Nexora — اتصال، به سبک تو";

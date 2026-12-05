@@ -35,7 +35,7 @@ public class Seq {
   public static void touch() {}
 
   static {
-    System.loadLibrary("gojni");
+    System.loadLibrary(ir.nexora.android.core.NativeEnvironment.singBox ? "box" : "gojni");
     init();
     Universe.touch();
     tracker = new RefTracker();

@@ -38,7 +38,7 @@ public final class QualityTester {
         }
         Quality q;
         try {
-          Tunnel.start(ConfigBuilder.build(p, store.prefs).toString());
+          EngineRuntime.start(context, p, store.prefs);
           q =
               measure(
                   new Proxy(
@@ -49,7 +49,7 @@ public final class QualityTester {
           q = Quality.samples(Collections.emptyList(), 3);
           q.error = "UNREACHABLE";
         } finally {
-          Tunnel.stop();
+          EngineRuntime.stop();
         }
         if (cancelled) break;
         RESULTS.put(p.id, q);

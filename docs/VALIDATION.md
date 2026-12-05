@@ -1,12 +1,29 @@
+# Build 202 validation — 2026-12-05
+
+- Signed release, 48 Java unit tests passed (parsing, Reality/Fragment, TUIC settings and DNS bootstrap, DNSTT validation/TCP DNS/UDP blocking, transfers, quality and imports).
+- 14 emulator revision checks passed: bilingual navigation/themes, offline transfer rules and TUIC/DNSTT import. An unrelated Pixel Launcher ANR obscured one screenshot under host load; this was not reported as a Nexora connection success.
+- Release duplicate gomobile classes fixed by a deterministic AAR transform; sing-box runs in a private bound Android process with a compatible Java bridge. The process-isolated native lifecycle test passed.
+- Actual native libbox start, SOCKS listener, stop and restart passed on Android x86_64 using a temporary test ABI build. Release ABI filters remain ARM64 and ARMv7.
+- DNSTT also passed an 8192-byte payload round trip from inside the actual app sandbox using the packaged nativeLibraryDir executable, followed by stop verification.
+- Actual DNSTT encrypted UDP transport passed three independent streams (32, 8192, 131072 bytes) on Windows and Android x86_64 with a local test server and exact payload comparison. Android standalone-client execution is verified; complete Android ARM VPN/TUN traffic remains unverified.
+- TUIC configuration with local rule sets passes sing-box 1.14.7 CLI validation.
+- Website: Persian and English at 1440, 768, 390 and 320px, no horizontal overflow or JS errors. Mobile Persian design visually inspected.
+- Worker download tests passed: full body, ranges crossing part boundaries, suffix/open ranges, invalid ranges, HEAD and conditional ETag.
+- DNSTT upstream dns/noise/client Go test packages passed. Dependencies are vendored with their upstream notices.
+- The public feed returned HTTP 200 with 160196 bytes from this host using Nexora/2.1. Emulator external DNS could not resolve radarhub.top; successful end-to-end subscription fetching on that emulator is not claimed.
+- This remains a prerelease: provider connectivity, real ARM TUN, IPv6/DNS under traffic and physical Android↔Windows QR transfer are not claimed as tested.
+
+---
+
 # Android 2.1 validation — 2026-12-05
 
-- Current unit suite: 40 tests, zero failures/errors. Includes independent Windows Transfer v1 vector, bounded decompression, raw credential/name preservation, offline subscriptions, group identity, update URL validation and quality ranking.
+- Current unit suite: 44 tests, zero failures/errors. Includes independent Windows Transfer v1 vector, bounded decompression, raw credential/name preservation, offline subscriptions, group identity, update URL validation, quality ranking, TUIC parsing/configuration, and Xray TLS fragmentation routing.
 - RevisionRunner: 12 isolated emulator checks passed. Covers original palette, English/Persian, fixed physical navigation positions, light surface, offline additive transfer, duplicates, settings opt-in and transfer/selection never changing VPN state.
 - Debug builds, test APK and Android Lint: passed after the revision. Release build/signature verified with the existing 2.0 signing key.
 - Original dark/gold home, import sheet, settings, theme selector and transfer previews inspected. Camera scanning and physical ARM connection are still unverified.
 - QR Sync has codec and emulator evidence, not a claim of a completed physical Android↔Windows camera round trip. See QR-SYNC-ANDROID-fa.md for joint acceptance checks.
 - No native OpenVPN/WireGuard/SSH engine is claimed. External-client handoff must be tested with those client apps installed.
-- Malware blocking and TLS fragmentation are not activated by received preferences; the compatible list/adapter is absent.
+- Malware blocking is not activated by received preferences; the compatible list/adapter is absent. TLS ClientHello fragmentation is now optional for supported Xray profile types, with configuration unit coverage; real server behavior remains unverified. TUIC config validates against sing-box 1.14.7's Windows CLI; physical ARM traffic is unverified.
 - Notifications use a high-importance Android channel; heads-up display, battery restrictions and notification permissions remain under Android/user control. Physical phone verification remains required.
 
 The original preview validation and its limitations follow for history.

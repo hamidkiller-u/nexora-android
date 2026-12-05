@@ -2,15 +2,16 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'ir.nexora.android'
+    buildFeatures { buildConfig true; aidl true }
     compileSdk 34
     defaultConfig {
         applicationId 'ir.nexora.android'
         minSdk 24
         targetSdk 35
-        versionCode 201
+        versionCode 202
         versionName '2.1.0'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
-        testInstrumentationRunner 'ir.nexora.android.ui.RevisionRunner'
+        testInstrumentationRunner project.findProperty('nexoraRunner') ?: 'ir.nexora.android.ui.RevisionRunner'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     packaging { jniLibs { useLegacyPackaging true } }
@@ -27,7 +28,47 @@ android {
     buildTypes { release { minifyEnabled false; if (System.getenv('NEXORA_KEYSTORE')) signingConfig signingConfigs.release } }
     lint { abortOnError true }
 }
+
+// Both engines use gomobile's go.* names. Keep one compatible Java bridge;
+// each Android process selects and loads exactly one native Go runtime.
+configurations { libboxOriginal { transitive = false } }
+def preparedLibbox = tasks.register('prepareLibbox') {
+    inputs.files(configurations.libboxOriginal)
+    def target = layout.buildDirectory.file('native-deps/libbox.aar')
+    outputs.file(target)
+    doLast {
+        def destination = target.get().asFile
+        destination.parentFile.mkdirs()
+        new java.util.zip.ZipFile(configurations.libboxOriginal.singleFile).withCloseable { input ->
+            new java.util.zip.ZipOutputStream(new FileOutputStream(destination)).withCloseable { output ->
+                input.entries().each { entry ->
+                    output.putNextEntry(new java.util.zip.ZipEntry(entry.name))
+                    if (entry.name == 'classes.jar') {
+                        def buffer = new ByteArrayOutputStream()
+                        new java.util.zip.ZipInputStream(input.getInputStream(entry)).withCloseable { jar ->
+                            new java.util.zip.ZipOutputStream(buffer).withCloseable { cleaned ->
+                                java.util.zip.ZipEntry item
+                                while ((item = jar.nextEntry) != null) {
+                                    if (!item.name.startsWith('go/')) {
+                                        cleaned.putNextEntry(new java.util.zip.ZipEntry(item.name))
+                                        jar.transferTo(cleaned)
+                                        cleaned.closeEntry()
+                                    }
+                                }
+                            }
+                        }
+                        output.write(buffer.toByteArray())
+                    } else { input.getInputStream(entry).withCloseable { it.transferTo(output) } }
+                    output.closeEntry()
+                }
+            }
+        }
+    }
+}
+
 dependencies {
+    libboxOriginal 'com.github.singbox-android:libbox:1.14.7'
+    implementation files(preparedLibbox)
     implementation 'com.google.zxing:core:3.5.3'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'

@@ -1,0 +1,17 @@
+{
+  "encryptedUdpTransport": "passed",
+  "streams": [
+    {
+      "bytes": 32,
+      "sha256": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd"
+    },
+    {
+      "bytes": 8192,
+      "sha256": "25df2449b2e5a35fea14e02a7158e283801a1069c9f84631b9a9dacb2f809a7f"
+    },
+    {
+      "bytes": 131072,
+      "sha256": "feb1e4409d009e0ec502eaabe321f86b5197a881e9b765252ec8a75d6957596d"
+    }
+  ]
+}

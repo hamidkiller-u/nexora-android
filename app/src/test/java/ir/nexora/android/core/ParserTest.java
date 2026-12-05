@@ -145,6 +145,57 @@ public class ParserTest {
   }
 
   @Test
+  public void tlsFragmentUsesDirectDialerOnlyForSupportedTlsProxy() throws Exception {
+    Profile p = LinkParser.parse(vless("security=tls"));
+    JSONObject c = ConfigBuilder.build(p, false, false, "1.1.1.1", "", true);
+    JSONArray outbounds = c.getJSONArray("outbounds");
+    JSONObject proxy = outbounds.getJSONObject(0);
+    assertEquals(
+        "nexora-fragment",
+        proxy.getJSONObject("streamSettings").getJSONObject("sockopt").getString("dialerProxy"));
+    JSONObject fragment = outbounds.getJSONObject(outbounds.length() - 1);
+    assertEquals("freedom", fragment.getString("protocol"));
+    assertEquals(
+        "tlshello",
+        fragment.getJSONObject("settings").getJSONObject("fragment").getString("packets"));
+    assertFalse(
+        ConfigBuilder.build(p, false, false, "1.1.1.1", "", false)
+            .getJSONArray("outbounds")
+            .toString()
+            .contains("nexora-fragment"));
+  }
+
+  @Test
+  public void tlsFragmentDoesNotApplyToHysteria2() throws Exception {
+    Profile p = LinkParser.parse("hysteria2://secret@example.org:443?sni=example.org");
+    JSONObject c = ConfigBuilder.build(p, false, false, "1.1.1.1", "", true);
+    assertFalse(c.getJSONArray("outbounds").toString().contains("nexora-fragment"));
+  }
+
+  @Test
+  public void parsesTuicAndBuildsSingBoxConfig() throws Exception {
+    Profile p =
+        LinkParser.parse(
+            "tuic://123e4567-e89b-12d3-a456-426614174000:secret@example.org:443?congestion_control=bbr&udp_relay_mode=native&alpn=h3&sni=example.org#Free%20TUIC");
+    assertEquals("tuic", p.protocol);
+    assertEquals("Free TUIC", p.name);
+    JSONObject config = SingBoxConfigBuilder.build(p, "1.1.1.1", "example.net");
+    JSONObject outbound = config.getJSONArray("outbounds").getJSONObject(0);
+    assertEquals("tuic", outbound.getString("type"));
+    assertEquals("bbr", outbound.getString("congestion_control"));
+    assertEquals("h3", outbound.getJSONObject("tls").getJSONArray("alpn").getString(0));
+    assertEquals("example.net", config.getJSONObject("route").getJSONArray("rules").getJSONObject(1).getJSONArray("domain_suffix").getString(0));
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void rejectsInsecureTuicTls() throws Exception {
+    Profile p =
+        LinkParser.parse(
+            "tuic://123e4567-e89b-12d3-a456-426614174000:secret@example.org:443?insecure=1");
+    SingBoxConfigBuilder.build(p, "1.1.1.1", "");
+  }
+
+  @Test
   public void importedJsonKeepsCustomRoutesButReplacesExposedInbounds() throws Exception {
     String raw =
         "{\"inbounds\":[{\"listen\":\"0.0.0.0\"}],\"outbounds\":[{\"protocol\":\"freedom\",\"tag\":\"custom\"}],\"routing\":{\"rules\":[{\"outboundTag\":\"custom\",\"domain\":[\"example.net\"]}]}}";
