@@ -9,6 +9,10 @@ public final class Profile {
   public int port, latency = -1;
   public boolean favorite;
 
+  public boolean external() {
+    return protocol.equals("openvpn") || protocol.equals("wireguard") || protocol.equals("ssh");
+  }
+
   public Profile(String raw, String name, String protocol, String host, int port) {
     this.raw = raw;
     this.name = name;
@@ -16,12 +20,21 @@ public final class Profile {
     this.host = host;
     this.port = port;
     this.group = "manual";
+    assignGroup("manual");
+  }
+
+  public void assignGroup(String group) {
+    this.group = group;
+    id = hash(raw + "\u0000" + group);
+  }
+
+  public static String hash(String value) {
     try {
       byte[] hash =
-          MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));
+          MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
       StringBuilder s = new StringBuilder();
       for (byte b : hash) s.append(String.format("%02x", b));
-      id = s.toString();
+      return s.toString();
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
@@ -36,9 +49,9 @@ public final class Profile {
   }
 
   public static Profile fromJson(JSONObject o) throws Exception {
-    Profile p = LinkParser.parse(o.getString("raw"));
+    Profile p = ExternalProfiles.parseOrV2Ray(o.getString("raw"));
     p.name = o.optString("name", p.name);
-    p.group = o.optString("group", "manual");
+    p.assignGroup(o.optString("group", "manual"));
     p.favorite = o.optBoolean("favorite");
     return p;
   }

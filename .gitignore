@@ -12,3 +12,8 @@ private-signing/
 .idea/
 *.iml
 captures/
+
+.wrangler/
+**/.wrangler/
+work/
+outputs/

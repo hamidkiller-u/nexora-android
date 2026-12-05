@@ -21,6 +21,8 @@ public final class Store {
   public final List<JSONObject> groups = new ArrayList<>();
   public final SharedPreferences prefs;
   private final AtomicFile file;
+  private JSONObject pendingFeatures = new JSONObject();
+  private String transferRevision = "";
 
   private Store(Context c) throws Exception {
     prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
@@ -31,6 +33,16 @@ public final class Store {
       if (ps != null)
         for (int i = 0; i < ps.length(); i++) profiles.add(Profile.fromJson(ps.getJSONObject(i)));
       if (gs != null) for (int i = 0; i < gs.length(); i++) groups.add(gs.getJSONObject(i));
+      pendingFeatures = root.optJSONObject("transferFeatures");
+      if (pendingFeatures == null) pendingFeatures = new JSONObject();
+      transferRevision = root.optString("transferRevision");
+      applyTransferredFeatures();
+      String selected = prefs.getString("selected", "");
+      for (Profile p : profiles)
+        if (Profile.hash(p.raw).equals(selected)) {
+          select(p);
+          break;
+        }
     }
   }
 
@@ -64,7 +76,7 @@ public final class Store {
     groups.removeIf(g -> g.optString("id").equals(id));
     groups.add(group);
     for (Profile p : incoming) {
-      p.group = id;
+      p.assignGroup(id);
       p.favorite = favorites.contains(p.id);
     }
     Set<String> existing = new HashSet<>();
@@ -93,12 +105,85 @@ public final class Store {
     return null;
   }
 
+  private void applyTransferredFeatures() {
+    if (transferRevision.isEmpty()
+        || transferRevision.equals(prefs.getString("transferRevision", ""))) return;
+    SharedPreferences.Editor e = prefs.edit();
+    String[]
+        names = {"blockAds", "blockMalware", "blockAdultContent", "fragmentTls", "routeIranDirect"},
+        keys = {"ads", "malware", "adult", "fragment", "iran"};
+    for (int i = 0; i < names.length; i++)
+      if (i != 1 && i != 3 && pendingFeatures.has(names[i]) && !pendingFeatures.isNull(names[i]))
+        e.putBoolean(keys[i], pendingFeatures.optBoolean(names[i]));
+    e.putString("transferRevision", transferRevision).commit();
+  }
+
+  public synchronized int importTransfer(TransferCodec.Envelope envelope, boolean includeSettings)
+      throws Exception {
+    // Serialize before mutating and validate every source, so a bad tail cannot cause partial
+    // import.
+    TransferCodec.Envelope validated = TransferCodec.decode(TransferCodec.file(envelope));
+    List<Profile> oldProfiles = new ArrayList<>(profiles);
+    List<JSONObject> oldGroups = new ArrayList<>(groups);
+    JSONObject oldFeatures = pendingFeatures;
+    String oldRevision = transferRevision;
+    int added = 0;
+    try {
+      Set<String> seen = new HashSet<>();
+      for (Profile p : profiles) seen.add(p.id);
+      for (TransferCodec.Source source : validated.sources) {
+        if (source.kind.equals("subscription")) {
+          boolean exists = groups.stream().anyMatch(g -> source.value.equals(g.optString("url")));
+          if (!exists) {
+            groups.add(
+                new JSONObject()
+                    .put("id", UUID.randomUUID().toString())
+                    .put("kind", "subscription")
+                    .put("url", source.value)
+                    .put("name", source.name.isEmpty() ? "Subscription" : source.name)
+                    .put("updated", 0));
+            added++;
+          }
+        } else {
+          String name = source.name.isEmpty() ? "Imported" : source.name;
+          String id = "import-" + Profile.hash(name);
+          if (groups.stream().noneMatch(g -> id.equals(g.optString("id"))))
+            groups.add(new JSONObject().put("id", id).put("kind", "configs").put("name", name));
+          for (Profile p : source.profiles) {
+            p.assignGroup(id);
+            if (seen.add(p.id)) {
+              profiles.add(p);
+              added++;
+            }
+          }
+        }
+      }
+      if (includeSettings) {
+        pendingFeatures = validated.features;
+        transferRevision = UUID.randomUUID().toString();
+      }
+      save();
+      if (includeSettings) applyTransferredFeatures();
+      return added;
+    } catch (Exception error) {
+      profiles.clear();
+      profiles.addAll(oldProfiles);
+      groups.clear();
+      groups.addAll(oldGroups);
+      pendingFeatures = oldFeatures;
+      transferRevision = oldRevision;
+      throw error;
+    }
+  }
+
   public synchronized void save() throws Exception {
     JSONArray ps = new JSONArray(), gs = new JSONArray();
     for (Profile p : profiles) ps.put(p.json());
     for (JSONObject g : groups) gs.put(g);
     byte[] data =
         new JSONObject()
+            .put("transferFeatures", pendingFeatures)
+            .put("transferRevision", transferRevision)
             .put("profiles", ps)
             .put("groups", gs)
             .toString()

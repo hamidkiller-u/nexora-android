@@ -6,6 +6,38 @@ import org.json.*;
 public final class ConfigBuilder {
   public static final int SOCKS_PORT = 10808;
 
+  public static JSONObject build(Profile p, android.content.SharedPreferences prefs)
+      throws Exception {
+    if (p.external()) throw new IllegalArgumentException("External VPN client required");
+    JSONObject root =
+        build(
+            p,
+            prefs.getBoolean("iran", false),
+            prefs.getBoolean("ads", false),
+            prefs.getString("dns", "1.1.1.1"),
+            prefs.getString("bypass", ""));
+    String listen = prefs.getBoolean("lan", false) ? "0.0.0.0" : "127.0.0.1";
+    JSONArray in = root.getJSONArray("inbounds");
+    in.getJSONObject(0).put("listen", listen).put("port", prefs.getInt("socksPort", SOCKS_PORT));
+    in.put(
+        new JSONObject()
+            .put("tag", "http-in")
+            .put("protocol", "http")
+            .put("listen", listen)
+            .put("port", prefs.getInt("httpPort", 10809)));
+    root.getJSONObject("dns").put("queryStrategy", prefs.getString("dnsStrategy", "UseIPv4"));
+    JSONArray rules = root.getJSONObject("routing").getJSONArray("rules");
+
+    if (prefs.getBoolean("adult", false)) {
+      JSONArray withBlock =
+          new JSONArray()
+              .put(rule("block").put("domain", new JSONArray().put("geosite:category-porn")));
+      for (int i = 0; i < rules.length(); i++) withBlock.put(rules.get(i));
+      root.getJSONObject("routing").put("rules", withBlock);
+    }
+    return root;
+  }
+
   public static JSONObject build(
       Profile p, boolean iranDirect, boolean blockAds, String dns, String bypass) throws Exception {
     JSONObject root = p.protocol.equals("json") ? new JSONObject(p.raw) : new JSONObject();

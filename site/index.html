@@ -63,7 +63,7 @@
     <header class="header wrap">
       <a class="brand" href="#" aria-label="Nexora"
         ><span class="brand-mark"
-          ><svg><use href="#shield" /></svg></span
+          ><img src="assets/mark.png" alt="" width="40" height="40" /></span
         ><span>Nexora<span class="brand-dot">.</span></span></a
       >
       <nav aria-label="Main navigation">
@@ -101,7 +101,7 @@
           <div class="hero-actions">
             <a
               class="button primary android-download"
-              href="downloads/Nexora-Android-2.0.0-preview.apk"
+              href="downloads/Nexora-Android-2.1.0-preview.apk"
               download
               ><svg><use href="#download" /></svg
               ><span data-i18n="downloadAndroid">دانلود برای اندروید</span
@@ -114,12 +114,18 @@
           <div class="release-note">
             <span class="tiny-dot"></span
             ><span data-i18n="releaseNote"
-              >نسخه آزمایشی ۲.۰ • اندروید ۷ و بالاتر • ARM</span
+              >نسخه آزمایشی ۲.۱ • اندروید ۷ و بالاتر • ARM</span
             >
           </div>
           <div class="hero-proof">
             <div class="avatar-mark">
-              <svg><use href="#shield" /></svg>
+              <img
+                class="nexora-logo"
+                src="assets/mark.png"
+                alt=""
+                width="40"
+                height="40"
+              />
             </div>
             <p data-i18n="heroProof">
               سرورهای خودت. انتخاب خودت.<br />یک رابط ساده برای همه اتصال‌ها.
@@ -144,7 +150,13 @@
             </div>
             <div class="app-header">
               <div class="app-logo">
-                <svg><use href="#shield" /></svg>
+                <img
+                  class="nexora-logo"
+                  src="assets/mark.png"
+                  alt=""
+                  width="40"
+                  height="40"
+                />
               </div>
               <div>
                 <strong>Nexora</strong
@@ -174,7 +186,13 @@
             <div class="app-connect">
               <div class="power-ring">
                 <div class="power-core">
-                  <svg><use href="#shield" /></svg>
+                  <img
+                    class="nexora-logo"
+                    src="assets/mark.png"
+                    alt=""
+                    width="40"
+                    height="40"
+                  />
                 </div>
               </div>
               <strong data-i18n="phoneConnect">برای اتصال بزنید</strong
@@ -275,10 +293,7 @@
               ><svg><use href="#bolt" /></svg></span
             ><span class="feature-number">03</span>
             <h3 data-i18n="f3Title">انتخاب آگاهانه سرور</h3>
-            <p data-i18n="f3Body">
-              پاسخ TCP سرورها را مقایسه کن و سریع‌ترین پاسخ را انتخاب کن. نتیجه
-              تست را کنار هر سرور ببین.
-            </p>
+            <p data-i18n="f3Body">زمان پاسخ HTTPS از داخل کانفیگ را بسنج. تأخیر، خطای درخواست و سرعت دانلود را جدا ببین و بهترین اتصال تأییدشده را انتخاب کن.</p>
             <div class="latency-visual" aria-hidden="true">
               <span style="--w: 47%">184 ms</span
               ><span style="--w: 67%">268 ms</span
@@ -301,7 +316,12 @@
           </article>
           <article class="feature feature-soft">
             <span class="feature-icon"
-              ><svg><use href="#shield" /></svg></span
+              ><img
+                class="nexora-logo"
+                src="assets/mark.png"
+                alt=""
+                width="40"
+                height="40" /></span
             ><span class="feature-number">05</span>
             <h3 data-i18n="f5Title">حریم خصوصی، با کنترل بیشتر</h3>
             <p data-i18n="f5Body">
@@ -312,6 +332,34 @@
               >چند نکته پیش از شروع ↙</a
             >
           </article>
+        </div>
+      </section>
+      <section class="sync-section wrap section" id="qr-sync">
+        <div class="sync-art" aria-hidden="true">
+          <div class="sync-device">N<span>Android</span></div>
+          <div class="sync-bridge">
+            <svg><use href="#qr" /></svg><b>⇄</b>
+          </div>
+          <div class="sync-device sync-desktop">N<span>Windows</span></div>
+        </div>
+        <div class="sync-copy">
+          <span class="overline">NEXORA QR SYNC</span>
+          <h2 data-i18n="syncTitle">
+            از گوشی به ویندوز.<br />از ویندوز به گوشی.
+          </h2>
+          <p data-i18n="syncBody">
+            اشتراک‌ها و کانفیگ‌هایی که خودت انتخاب می‌کنی را با QR، لینک Nexora
+            یا فایل منتقل کن؛ حتی وقتی دو دستگاه روی دو اینترنت متفاوت هستند.
+          </p>
+          <p class="sync-note" data-i18n="syncNote">
+            آدرس اصلی ساب حفظ می‌شود. دریافت آفلاین، پیش‌نمایش پیش از افزودن و
+            ورود بدون تغییر اتصال؛ بدون نیاز به حساب ابری.
+          </p>
+          <div class="sync-tags">
+            <span data-i18n="syncTag1">انتخابی و دوطرفه</span
+            ><span data-i18n="syncTag2">QR · Link · File</span
+            ><span data-i18n="syncTag3">مخصوص Nexora</span>
+          </div>
         </div>
       </section>
       <section class="how section wrap" id="how" aria-labelledby="how-title">
@@ -368,18 +416,18 @@
             </div>
             <h3>Android</h3>
             <p data-i18n="androidDetails">
-              نسخه ۲.۰.۰ • اندروید ۷ به بالا<br />ARM64 و ARMv7 • فایل APK
+              نسخه ۲.۱.۰ • اندروید ۷ به بالا<br />ARM64 و ARMv7 • فایل APK
             </p>
             <a
               class="button primary android-download"
-              href="downloads/Nexora-Android-2.0.0-preview.apk"
+              href="downloads/Nexora-Android-2.1.0-preview.apk"
               download
               ><span data-i18n="directDownload">دانلود مستقیم APK</span
               ><svg><use href="#download" /></svg
             ></a>
             <a
               class="github-download"
-              href="https://github.com/hamidkiller-u/nexora-android/releases/tag/v2.0.0-preview"
+              href="https://github.com/hamidkiller-u/nexora-android/releases/tag/v2.1.0-preview"
               target="_blank"
               rel="noopener"
               data-i18n="githubDownload"
@@ -442,11 +490,7 @@
             <summary data-i18n="q3">
               عدد پینگ دقیقاً چه چیزی را نشان می‌دهد؟
             </summary>
-            <p data-i18n="a3">
-              این عدد، زمان برقراری اتصال TCP به آدرس سرور است؛ سرعت دانلود یا
-              موفقیت اتصال VPN را تضمین نمی‌کند. برنامه برای نمایش وضعیت متصل،
-              دسترسی HTTPS را از داخل پروکسی بررسی می‌کند.
-            </p>
+            <p data-i18n="a3">تأخیر، زمان پاسخ HTTPS از داخل اتصال است. سرعت دانلود به‌صورت جدا با نمونه حداکثر یک مگابایتی سنجیده می‌شود. این اندازه‌گیری لحظه‌ای است و تضمین سرعت دائمی نیست.</p>
           </details>
           <details>
             <summary data-i18n="q4">
@@ -463,7 +507,7 @@
     <footer class="footer wrap">
       <a class="brand" href="#"
         ><span class="brand-mark"
-          ><svg><use href="#shield" /></svg></span
+          ><img src="assets/mark.png" alt="" width="40" height="40" /></span
         ><span>Nexora<span class="brand-dot">.</span></span></a
       >
       <p data-i18n="footer">اتصال، به سبک تو.</p>

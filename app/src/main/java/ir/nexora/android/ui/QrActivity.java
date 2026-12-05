@@ -19,26 +19,51 @@ public final class QrActivity extends Activity
     implements SurfaceHolder.Callback, Camera.PreviewCallback {
   private Camera camera;
   private SurfaceView preview;
-  private boolean decoding, finished;
+  private volatile boolean decoding, finished;
   private final ExecutorService decoder = Executors.newSingleThreadExecutor();
 
   @Override
   public void onCreate(Bundle b) {
     super.onCreate(b);
+    Language.load(this);
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
+    root.setGravity(Gravity.CENTER);
     root.setBackgroundColor(MainActivity.BG);
+    root.setPadding(24, 24, 24, 24);
+    root.setFitsSystemWindows(true);
     TextView title = new TextView(this);
-    title.setText("QR کانفیگ را مقابل دوربین بگیرید");
+    title.setText(Language.tr("اسکن کانفیگ", "Scan configuration"));
+    title.setTextSize(23);
     title.setTextColor(MainActivity.INK);
-    title.setTextSize(18);
     title.setGravity(Gravity.CENTER);
-    title.setPadding(16, 24, 16, 24);
     root.addView(title);
+    TextView help = new TextView(this);
+    help.setText(Language.tr("کد QR را درون قاب قرار دهید", "Place the QR code inside the frame"));
+    help.setTextColor(MainActivity.MUTED);
+    help.setGravity(Gravity.CENTER);
+    help.setPadding(12, 18, 12, 24);
+    root.addView(help);
+    FrameLayout frame = new FrameLayout(this);
+    int side =
+        Math.min(
+            getResources().getDisplayMetrics().widthPixels - 72,
+            (int) (300 * getResources().getDisplayMetrics().density));
     preview = new SurfaceView(this);
-    root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1));
+    frame.addView(preview, new FrameLayout.LayoutParams(-1, -1));
+    frame.addView(new ScannerFrame(this), new FrameLayout.LayoutParams(-1, -1));
+    root.addView(frame, new LinearLayout.LayoutParams(side, side));
+    TextView privateNote = new TextView(this);
+    privateNote.setText(
+        Language.tr(
+            "تصویر دوربین فقط روی دستگاه پردازش می‌شود",
+            "Camera frames are processed only on your device"));
+    privateNote.setTextColor(MainActivity.MUTED);
+    privateNote.setGravity(Gravity.CENTER);
+    privateNote.setPadding(12, 24, 12, 24);
+    root.addView(privateNote);
     Button back = new Button(this);
-    back.setText("انصراف");
+    back.setText(Language.tr(Language.t("انصراف"), "Cancel"));
     back.setOnClickListener(v -> finish());
     root.addView(back);
     setContentView(root);
@@ -53,7 +78,9 @@ public final class QrActivity extends Activity
     if (result.length > 0 && result[0] == PackageManager.PERMISSION_GRANTED) open();
     else {
       Toast.makeText(
-              this, "بدون مجوز دوربین می‌توانید لینک را از کلیپ‌بورد وارد کنید", Toast.LENGTH_LONG)
+              this,
+              Language.t("بدون مجوز دوربین می‌توانید لینک را از کلیپ‌بورد وارد کنید"),
+              Toast.LENGTH_LONG)
           .show();
       finish();
     }
@@ -83,7 +110,7 @@ public final class QrActivity extends Activity
       camera.startPreview();
     } catch (Exception e) {
       release();
-      Toast.makeText(this, "دوربین در دسترس نیست", Toast.LENGTH_LONG).show();
+      Toast.makeText(this, Language.t("دوربین در دسترس نیست"), Toast.LENGTH_LONG).show();
       finish();
     }
   }
@@ -99,7 +126,14 @@ public final class QrActivity extends Activity
           try {
             PlanarYUVLuminanceSource source =
                 new PlanarYUVLuminanceSource(
-                    copy, size.width, size.height, 0, 0, size.width, size.height, false);
+                    copy,
+                    size.width,
+                    size.height,
+                    (size.width - Math.min(size.width, size.height)) / 2,
+                    (size.height - Math.min(size.width, size.height)) / 2,
+                    Math.min(size.width, size.height),
+                    Math.min(size.width, size.height),
+                    false);
             MultiFormatReader reader = new MultiFormatReader();
             Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
             hints.put(
@@ -117,6 +151,33 @@ public final class QrActivity extends Activity
             decoding = false;
           }
         });
+  }
+
+  private static final class ScannerFrame extends View {
+    private final android.graphics.Paint p = new android.graphics.Paint(3);
+
+    ScannerFrame(Context c) {
+      super(c);
+    }
+
+    @Override
+    protected void onDraw(android.graphics.Canvas c) {
+      float w = getWidth(), h = getHeight(), m = 5, len = w * .16f;
+      p.setColor(MainActivity.GOLD);
+      p.setStrokeWidth(5);
+      p.setStyle(android.graphics.Paint.Style.STROKE);
+      for (int i = 0; i < 4; i++) {
+        c.save();
+        c.rotate(i * 90, w / 2, h / 2);
+        c.drawLine(m, m, m + len, m, p);
+        c.drawLine(m, m, m, m + len, p);
+        c.restore();
+      }
+      p.setStrokeWidth(2);
+      float y = 20 + (android.os.SystemClock.uptimeMillis() % 2400) / 2400f * (h - 40);
+      c.drawLine(15, y, w - 15, y, p);
+      postInvalidateDelayed(32);
+    }
   }
 
   private void release() {

@@ -1,0 +1,37 @@
+package ir.nexora.android.core;
+
+import android.content.Context;
+import android.os.Build;
+import go.Seq;
+import java.io.*;
+import java.util.concurrent.Semaphore;
+import tunnel.Tunnel;
+
+/** A single native core is shared by the VPN and isolated proxy quality tests. */
+public final class CoreRuntime {
+  public static final Semaphore LEASE = new Semaphore(1);
+  private static boolean initialized;
+
+  public static synchronized void initialize(Context c) throws IOException {
+    if (Build.SUPPORTED_ABIS.length > 0 && Build.SUPPORTED_ABIS[0].startsWith("x86"))
+      throw new IOException("ARM_REQUIRED");
+    if (initialized) return;
+    Seq.setContext(c.getApplicationContext());
+    File dir = new File(c.getFilesDir(), "core");
+    if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("STORAGE");
+    for (String name : new String[] {"geoip.dat", "geosite.dat"}) {
+      File target = new File(dir, name);
+      if (target.exists()) continue;
+      File temp = new File(dir, name + ".tmp");
+      try (InputStream in = c.getAssets().open(name);
+          OutputStream out = new FileOutputStream(temp)) {
+        byte[] buffer = new byte[16384];
+        int n;
+        while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+      }
+      if (!temp.renameTo(target)) throw new IOException("STORAGE");
+    }
+    Tunnel.setAssetPath(dir.getAbsolutePath());
+    initialized = true;
+  }
+}

@@ -16,7 +16,9 @@ public final class QuickTile extends TileService {
     Tile t = getQsTile();
     if (t != null) {
       t.setState(
-          NexoraVpnService.phase.equals("connected") ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
+          (NexoraVpnService.phase.equals("connected") || NexoraVpnService.phase.equals("ready"))
+              ? Tile.STATE_ACTIVE
+              : Tile.STATE_INACTIVE);
       t.updateTile();
     }
   }
@@ -25,7 +27,9 @@ public final class QuickTile extends TileService {
       "StartActivityAndCollapseDeprecated") // Legacy overload only used below API 34.
   @Override
   public void onClick() {
-    if (NexoraVpnService.phase.equals("connected")) {
+    if (NexoraVpnService.phase.equals("connected")
+        || NexoraVpnService.phase.equals("ready")
+        || NexoraVpnService.phase.equals("connecting")) {
       startService(new Intent(this, NexoraVpnService.class).setAction(NexoraVpnService.STOP));
       onStartListening();
       return;

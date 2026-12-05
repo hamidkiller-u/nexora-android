@@ -12,7 +12,7 @@ const translations = {
     downloadAndroid: "Download for Android",
     windowsHero: "Windows · Coming soon",
     githubDownload: "Get it on GitHub (sign-in required)",
-    releaseNote: "Preview 2.0 · Android 7+ · ARM",
+    releaseNote: "Preview 2.1 · Android 7+ · ARM",
     heroProof:
       "Your servers. Your choice.\nOne simple home for every connection.",
     tagControl: "Control in one tap",
@@ -39,7 +39,7 @@ const translations = {
       "Start with a QR code, your clipboard, a file, or a subscription link. Share configurations with a link or QR code, too.",
     f3Title: "Choose with a little more clarity",
     f3Body:
-      "Compare server TCP response times and select the quickest response. See the result beside each server.",
+      "Measure HTTPS response through the configuration itself. Compare latency, failed requests and download throughput separately, then choose a verified connection.",
     f4Title: "Decide what goes where",
     f4Body:
       "Choose direct routes for specific apps and domains, select your DNS, and optionally route Iranian destinations directly.",
@@ -63,7 +63,7 @@ const translations = {
     downloadIntro: "Android for now. A Windows version is in the works.",
     preview: "Preview release",
     androidDetails:
-      "Version 2.0.0 · Android 7 or newer\nARM64 & ARMv7 · APK package",
+      "Version 2.1.0 · Android 7 or newer\nARM64 & ARMv7 · APK package",
     directDownload: "Download APK directly",
     androidPreviewNote:
       "Prerelease; final connection testing on an ARM phone is still required.",
@@ -79,9 +79,17 @@ const translations = {
     q2: "Can I update my old installation directly?",
     a2: "This release uses a new signing key. If you have Nexora 1.0.1 installed, export your configurations first. You must remove the old version before installing this one.",
     q3: "What does the latency number actually measure?",
-    a3: "It measures the time to establish a TCP connection to a server. It does not guarantee download speed or a working VPN. The app checks HTTPS access through the proxy before reporting a connected state.",
+    a3: "Latency is the HTTPS response time through the connection. Download throughput is measured separately with a sample up to one MiB. This is a momentary estimate, not a permanent speed guarantee.",
     q4: "Are other platforms on the way?",
     a4: "The Android download is available on this page for now. A Windows version is being prepared and will be added here when it is ready.",
+    syncTitle: "From phone to Windows.\nFrom Windows to phone.",
+    syncBody:
+      "Transfer subscriptions and configurations you select with a QR code, Nexora link or file, even when your devices use different networks.",
+    syncNote:
+      "Original subscription URLs stay intact. Offline receiving, preview before adding, and no change to your active connection. No cloud account required.",
+    syncTag1: "Selective and bidirectional",
+    syncTag2: "QR · Link · File",
+    syncTag3: "Built for Nexora",
     footer: "Your connection. Your way.",
   },
 };

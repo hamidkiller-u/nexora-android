@@ -1,3 +1,16 @@
+# Android 2.1 validation — 2026-12-05
+
+- Current unit suite: 40 tests, zero failures/errors. Includes independent Windows Transfer v1 vector, bounded decompression, raw credential/name preservation, offline subscriptions, group identity, update URL validation and quality ranking.
+- RevisionRunner: 12 isolated emulator checks passed. Covers original palette, English/Persian, fixed physical navigation positions, light surface, offline additive transfer, duplicates, settings opt-in and transfer/selection never changing VPN state.
+- Debug builds, test APK and Android Lint: passed after the revision. Release build/signature verified with the existing 2.0 signing key.
+- Original dark/gold home, import sheet, settings, theme selector and transfer previews inspected. Camera scanning and physical ARM connection are still unverified.
+- QR Sync has codec and emulator evidence, not a claim of a completed physical Android↔Windows camera round trip. See QR-SYNC-ANDROID-fa.md for joint acceptance checks.
+- No native OpenVPN/WireGuard/SSH engine is claimed. External-client handoff must be tested with those client apps installed.
+- Malware blocking and TLS fragmentation are not activated by received preferences; the compatible list/adapter is absent.
+- Notifications use a high-importance Android channel; heads-up display, battery restrictions and notification permissions remain under Android/user control. Physical phone verification remains required.
+
+The original preview validation and its limitations follow for history.
+
 # Validation — 2026-12-04
 
 ## Android build and static checks

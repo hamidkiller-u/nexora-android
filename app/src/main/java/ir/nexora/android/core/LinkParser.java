@@ -258,7 +258,7 @@ public final class LinkParser {
           .put(
               "realitySettings",
               new JSONObject()
-                  .put("serverName", q.getOrDefault("sni", p.host))
+                  .put("serverName", q.getOrDefault("sni", q.getOrDefault("peer", p.host)))
                   .put("fingerprint", q.getOrDefault("fp", "chrome"))
                   .put("password", key)
                   .put("shortId", q.getOrDefault("sid", ""))
@@ -266,9 +266,20 @@ public final class LinkParser {
     } else if (security.equals("tls")) {
       JSONObject tls =
           new JSONObject()
-              .put("serverName", q.getOrDefault("sni", p.host))
+              .put("serverName", q.getOrDefault("sni", q.getOrDefault("peer", p.host)))
               .put("allowInsecure", false);
-      if (!q.getOrDefault("fp", "").trim().isEmpty()) tls.put("fingerprint", q.get("fp"));
+      if (!q.getOrDefault("fp", "").trim().isEmpty() && !q.get("fp").equals("unsafe"))
+        tls.put("fingerprint", q.get("fp"));
+      String pins = q.getOrDefault("pcs", q.getOrDefault("pinnedPeerCertSha256", "")),
+          names = q.getOrDefault("vcn", q.getOrDefault("verifyPeerCertByName", ""));
+      if (!pins.isEmpty())
+        tls.put("pinnedPeerCertSha256", new JSONArray(Arrays.asList(pins.split(","))));
+      if (!names.isEmpty())
+        tls.put("verifyPeerCertByName", new JSONArray(Arrays.asList(names.split(","))));
+      if ((q.getOrDefault("allowInsecure", q.getOrDefault("insecure", "false")).equals("true")
+              || q.getOrDefault("allowInsecure", q.getOrDefault("insecure", "0")).equals("1"))
+          && pins.isEmpty()
+          && names.isEmpty()) throw new IllegalArgumentException("TLS_INSECURE_REQUIRES_PIN");
       if (!q.getOrDefault("alpn", "").trim().isEmpty())
         tls.put("alpn", new JSONArray(Arrays.asList(q.get("alpn").split(","))));
       stream.put("security", "tls").put("tlsSettings", tls);
@@ -299,6 +310,8 @@ public final class LinkParser {
                     .put("host", q.getOrDefault("host", ""))
                     .put("path", q.getOrDefault("path", "/"))
                     .put("mode", q.getOrDefault("mode", "auto")));
+        if (q.containsKey("extra") && !q.get("extra").isEmpty())
+          stream.getJSONObject("xhttpSettings").put("extra", new JSONObject(q.get("extra")));
         break;
       case "httpupgrade":
         stream.put(

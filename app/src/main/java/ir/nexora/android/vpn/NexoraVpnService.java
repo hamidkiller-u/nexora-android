@@ -4,9 +4,9 @@ import android.app.*;
 import android.content.*;
 import android.net.VpnService;
 import android.os.*;
-import go.Seq;
 import ir.nexora.android.R;
 import ir.nexora.android.core.*;
+import ir.nexora.android.ui.Language;
 import ir.nexora.android.ui.MainActivity;
 import java.io.*;
 import java.net.*;
@@ -16,6 +16,11 @@ import org.json.JSONObject;
 import tunnel.Tunnel;
 
 public final class NexoraVpnService extends VpnService {
+  public static final String BEST = "ir.nexora.android.BEST";
+  private boolean coreLeased;
+  private boolean bestMode;
+  private int bestAttempts;
+  private final java.util.Set<String> attempted = new java.util.HashSet<>();
   public static final String STOP = "ir.nexora.android.STOP", CHANGED = "ir.nexora.android.STATE";
   public static volatile String phase = "idle", message = "";
   public static volatile long started = 0, up = 0, down = 0;
@@ -29,15 +34,18 @@ public final class NexoraVpnService extends VpnService {
   @Override
   public void onCreate() {
     super.onCreate();
+    Language.load(this);
     if (Build.VERSION.SDK_INT >= 26)
       getSystemService(NotificationManager.class)
           .createNotificationChannel(
-              new NotificationChannel("vpn", "اتصال Nexora", NotificationManager.IMPORTANCE_LOW));
+              new NotificationChannel(
+                  "vpn-status-v3", "Nexora connection", NotificationManager.IMPORTANCE_HIGH));
   }
 
   @Override
   public int onStartCommand(Intent intent, int flags, int startId) {
     if (intent != null && STOP.equals(intent.getAction())) {
+      QualityTester.cancelled = true;
       int token = generation.incrementAndGet();
       state("stopping", "");
       worker.execute(
@@ -50,10 +58,15 @@ public final class NexoraVpnService extends VpnService {
           });
       return START_NOT_STICKY;
     }
-    if (phase.equals("connecting") || phase.equals("connected")) return START_NOT_STICKY;
-    startForeground(10, notification("در حال اتصال…"));
+    if (phase.equals("connecting") || phase.equals("connected") || phase.equals("ready"))
+      return START_NOT_STICKY;
+    getSystemService(NotificationManager.class).cancel(11);
+    startForeground(10, notification(Language.tr("در حال اتصال…", "Connecting…")));
     int token = generation.incrementAndGet();
     state("connecting", "");
+    bestAttempts = 0;
+    attempted.clear();
+    bestMode = intent != null && BEST.equals(intent.getAction());
     worker.execute(() -> connect(token));
     return START_NOT_STICKY;
   }
@@ -64,32 +77,45 @@ public final class NexoraVpnService extends VpnService {
       Store store = Store.get(this);
       Profile p = store.selected();
       if (p == null) throw new IOException("ابتدا یک سرور اضافه کنید");
-      if (Build.SUPPORTED_ABIS.length > 0 && Build.SUPPORTED_ABIS[0].startsWith("x86"))
-        throw new UnsatisfiedLinkError(
-            "ARM engine cannot run under this emulator's native translation");
-      if (!nativeReady) {
-        Seq.setContext(getApplicationContext());
-        prepareAssets();
-        Tunnel.setAssetPath(new File(getFilesDir(), "core").getAbsolutePath());
-        nativeReady = true;
+      if (p.external() && !bestMode) throw new IOException("External client required");
+      if (bestMode && bestAttempts == 0) {
+        Profile best =
+            QualityTester.test(
+                this,
+                store.snapshot(),
+                store.prefs.getBoolean("speedFirst", false),
+                (done, total, profile) ->
+                    getSystemService(NotificationManager.class)
+                        .notify(
+                            10,
+                            notification(
+                                Language.tr("بررسی بهترین سرور ", "Finding best server ")
+                                    + done
+                                    + "/"
+                                    + total)));
+        if (cancelled(token)) return;
+        if (best == null) throw new IOException("No verified server");
+        store.select(best);
+        p = best;
       }
-      String config =
-          ConfigBuilder.build(
-                  p,
-                  store.prefs.getBoolean("iran", false),
-                  store.prefs.getBoolean("ads", false),
-                  store.prefs.getString("dns", "1.1.1.1"),
-                  store.prefs.getString("bypass", ""))
-              .toString();
+      if (bestMode) {
+        attempted.add(p.id);
+        bestAttempts++;
+      }
+      if (!(coreLeased = CoreRuntime.LEASE.tryAcquire())) throw new IOException("Core busy");
+      CoreRuntime.initialize(this);
+      nativeReady = true;
+      String config = ConfigBuilder.build(p, store.prefs).toString();
       Tunnel.start(config);
       if (cancelled(token)) return;
+
       Builder builder =
           new Builder()
               .setSession(p.name)
               .setMtu(1500)
               .addAddress("10.0.0.2", 32)
               .addRoute("0.0.0.0", 0)
-              .addDnsServer("1.1.1.1");
+              .addDnsServer(store.prefs.getString("dns", "1.1.1.1"));
       // Capture IPv6 too, so IPv4-only proxy configurations cannot leak it through the physical
       // interface.
       builder.addAddress("fd00:1:fd00:1::2", 128).addRoute("::", 0);
@@ -106,14 +132,21 @@ public final class NexoraVpnService extends VpnService {
       ParcelFileDescriptor tun = builder.establish();
       if (tun == null) throw new IOException("مجوز VPN داده نشده است");
       detachedFd = tun.detachFd();
-      Tunnel.startTunnel(detachedFd, "127.0.0.1", ConfigBuilder.SOCKS_PORT, 1500);
+      Tunnel.startTunnel(detachedFd, "127.0.0.1", store.prefs.getInt("socksPort", 10808), 1500);
       detachedFd = -1; // Successful start transfers ownership to the native tunnel.
       if (cancelled(token)) return;
       // A running core alone does not prove that the remote server works.
-      verifyProxy();
+      state("ready", "");
+      boolean verified = false;
+      try {
+        verifyProxy(store.prefs.getInt("socksPort", 10808));
+        verified = true;
+      } catch (Exception probe) {
+        if (bestMode) throw probe;
+      }
       if (cancelled(token)) return;
       started = SystemClock.elapsedRealtime();
-      state("connected", "");
+      state(verified ? "connected" : "ready", "");
       getSystemService(NotificationManager.class).notify(10, notification(p.name));
       monitor =
           worker.scheduleWithFixedDelay(
@@ -139,15 +172,44 @@ public final class NexoraVpnService extends VpnService {
       if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
         diagnostic = e.getClass().getName() + ": " + e.getMessage();
       cleanup();
+      if (bestMode && bestAttempts > 0 && bestAttempts < 3 && token == generation.get()) {
+        try {
+          Store data = Store.get(this);
+          Profile next =
+              data.snapshot().stream()
+                  .filter(
+                      candidate ->
+                          !attempted.contains(candidate.id)
+                              && QualityTester.RESULTS.containsKey(candidate.id)
+                              && QualityTester.RESULTS.get(candidate.id).valid())
+                  .min(
+                      java.util.Comparator.comparingDouble(
+                          candidate ->
+                              QualityTester.RESULTS
+                                  .get(candidate.id)
+                                  .score(data.prefs.getBoolean("speedFirst", false))))
+                  .orElse(null);
+          if (next != null) {
+            data.select(next);
+            connect(token);
+            return;
+          }
+        } catch (Exception ignored) {
+        }
+      }
       if (token == generation.get()) {
         String text =
             e instanceof UnsatisfiedLinkError
                 ? "موتور اتصال برای معماری این دستگاه موجود نیست"
-                : e instanceof SocketTimeoutException
-                    ? "سرور پاسخ نداد"
-                    : e instanceof IOException
-                        ? "سرور در دسترس نیست یا تأیید اتصال ناموفق بود"
-                        : "کانفیگ یا موتور اتصال خطا دارد";
+                : "ARM_REQUIRED".equals(e.getMessage())
+                    ? Language.tr(
+                        "موتور اتصال برای این معماری موجود نیست",
+                        "Connection engine requires an ARM device")
+                    : e instanceof SocketTimeoutException
+                        ? "سرور پاسخ نداد"
+                        : e instanceof IOException
+                            ? "سرور در دسترس نیست یا تأیید اتصال ناموفق بود"
+                            : "کانفیگ یا موتور اتصال خطا دارد";
         state("error", text);
         finish();
       }
@@ -177,9 +239,8 @@ public final class NexoraVpnService extends VpnService {
     }
   }
 
-  private static void verifyProxy() throws Exception {
-    Proxy proxy =
-        new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1", ConfigBuilder.SOCKS_PORT));
+  private static void verifyProxy(int port) throws Exception {
+    Proxy proxy = new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1", port));
     HttpURLConnection c =
         (HttpURLConnection) new URL("https://www.gstatic.com/generate_204").openConnection(proxy);
     c.setConnectTimeout(10000);
@@ -197,7 +258,7 @@ public final class NexoraVpnService extends VpnService {
       monitor.cancel(false);
       monitor = null;
     }
-    if (nativeReady) {
+    if (nativeReady && coreLeased) {
       try {
         Tunnel.stopTunnel();
       } catch (Throwable ignored) {
@@ -214,6 +275,10 @@ public final class NexoraVpnService extends VpnService {
       }
       detachedFd = -1;
     }
+    if (coreLeased) {
+      coreLeased = false;
+      CoreRuntime.LEASE.release();
+    }
     started = 0;
     up = 0;
     down = 0;
@@ -221,13 +286,48 @@ public final class NexoraVpnService extends VpnService {
 
   private void state(String next, String text) {
     phase = next;
-    message = text;
+    message = Language.t(text);
     sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
     QuickTile.refresh(this);
   }
 
   private void finish() {
     stopForeground(true);
+    try {
+      Store store = Store.get(this);
+      if (store.prefs.getBoolean("statusAlerts", true)) {
+        PendingIntent open =
+            PendingIntent.getActivity(
+                this,
+                2,
+                new Intent(this, MainActivity.class).putExtra("connect", true),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b =
+            Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, "vpn-status-v3")
+                : new Notification.Builder(this);
+        getSystemService(NotificationManager.class)
+            .notify(
+                11,
+                b.setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle("Nexora")
+                    .setContentText(
+                        phase.equals("error")
+                            ? Language.tr("اتصال برقرار نشد", "Connection failed")
+                            : Language.tr("اتصال قطع شد", "Disconnected"))
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .addAction(
+                        new Notification.Action.Builder(
+                                android.graphics.drawable.Icon.createWithResource(
+                                    this, R.drawable.ic_notification),
+                                Language.tr("اتصال", "Connect"),
+                                open)
+                            .build())
+                    .build());
+      }
+    } catch (Exception ignored) {
+    }
     stopSelf();
   }
 
@@ -243,7 +343,7 @@ public final class NexoraVpnService extends VpnService {
             PendingIntent.FLAG_IMMUTABLE);
     Notification.Builder b =
         Build.VERSION.SDK_INT >= 26
-            ? new Notification.Builder(this, "vpn")
+            ? new Notification.Builder(this, "vpn-status-v3")
             : new Notification.Builder(this);
     return b.setSmallIcon(R.drawable.ic_notification)
         .setContentTitle("Nexora VPN")
@@ -251,12 +351,28 @@ public final class NexoraVpnService extends VpnService {
         .setContentIntent(open)
         .setOngoing(true)
         .setOnlyAlertOnce(true)
-        .addAction(new Notification.Action.Builder(null, "قطع اتصال", stop).build())
+        .setCategory(Notification.CATEGORY_SERVICE)
+        .setShowWhen(false)
+        .setVisibility(Notification.VISIBILITY_PUBLIC)
+        .setStyle(
+            new Notification.BigTextStyle()
+                .bigText(
+                    text
+                        + " · "
+                        + Language.tr("برای مدیریت اتصال بزنید", "Tap to manage connection")))
+        .addAction(
+            new Notification.Action.Builder(
+                    android.graphics.drawable.Icon.createWithResource(
+                        this, R.drawable.ic_notification),
+                    Language.tr("قطع اتصال", "Disconnect"),
+                    stop)
+                .build())
         .build();
   }
 
   @Override
   public void onRevoke() {
+    QualityTester.cancelled = true;
     generation.incrementAndGet();
     worker.execute(
         () -> {
@@ -268,6 +384,7 @@ public final class NexoraVpnService extends VpnService {
 
   @Override
   public void onDestroy() {
+    QualityTester.cancelled = true;
     generation.incrementAndGet();
     worker.execute(
         () -> {

@@ -2,81 +2,114 @@ package ir.nexora.android.ui;
 
 import android.content.Context;
 import android.graphics.*;
-import android.view.View;
+import android.view.*;
+import ir.nexora.android.R;
 
-/** Vector drawing stays sharp at every density; no screenshot is embedded in the UI. */
+/** Original brand artwork, with animation driven only while the view is visible. */
 public final class BrandView extends View {
-  private final Paint paint = new Paint(3);
-  public boolean power, connected, busy;
-  public int accent = 0xFFFFB52E;
+  private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+  private final Bitmap logo;
+  public boolean power, connected, busy, motion = true;
+  public int accent = 0xffffb52e, surface = 0xff211b14, ink = 0xfff2ece1;
+  public String geometry = "circle";
 
   public BrandView(Context c, boolean power) {
     super(c);
     this.power = power;
-    setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+    logo = BitmapFactory.decodeResource(getResources(), R.drawable.nexora_mark);
   }
 
   @Override
-  protected void onDraw(Canvas canvas) {
-    super.onDraw(canvas);
-    float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, r = Math.min(w, h) * .40f;
-    int gold = connected ? Color.rgb(131, 211, 160) : accent;
+  protected void onDraw(Canvas c) {
+    super.onDraw(c);
+    float x = getWidth() / 2f, y = getHeight() / 2f, r = Math.min(x, y) * .80f;
+    long now = android.os.SystemClock.uptimeMillis();
+    float wave = motion ? (float) ((Math.sin(now / 850.0) + 1) / 2) : .35f;
+    int color = connected ? 0xff83d3a0 : accent;
     if (power) {
+      paint.setStyle(Paint.Style.FILL);
       paint.setShader(
           new RadialGradient(
-              cx,
-              cy,
-              r * 1.28f,
-              new int[] {0x002F200A, connected ? 0x2447A86D : 0x306B4D10, 0x002F200A},
-              new float[] {0, .72f, 1},
+              x,
+              y,
+              r * 1.24f,
+              new int[] {(Math.round((.07f + .08f * wave) * 255) << 24) | (color & 0xffffff), 0},
+              null,
               Shader.TileMode.CLAMP));
-      canvas.drawCircle(cx, cy, r * 1.28f, paint);
+      c.drawCircle(x, y, r * 1.24f, paint);
       paint.setShader(null);
-      paint.setStyle(Paint.Style.FILL);
-      paint.setColor(0xFF221C13);
-      canvas.drawCircle(cx, cy, r, paint);
+      Path face = face(x, y, r);
+      paint.setColor(surface);
+      c.drawPath(face, paint);
       paint.setStyle(Paint.Style.STROKE);
-      paint.setStrokeWidth(r * .035f);
-      paint.setColor(connected ? 0x4048B479 : 0x405E471B);
-      canvas.drawCircle(cx, cy, r, paint);
-      paint.setStrokeWidth(r * .012f);
-      paint.setColor(connected ? 0xFF54795B : 0xFF8B6527);
-      canvas.drawCircle(cx, cy, r * .87f, paint);
+      paint.setStrokeWidth(r * .018f);
+      paint.setColor((0x80 << 24) | (color & 0xffffff));
+      c.drawPath(face, paint);
       if (busy) {
-        paint.setColor(gold);
-        paint.setStrokeWidth(r * .025f);
-        float start = (android.os.SystemClock.uptimeMillis() % 1800) / 5f;
-        canvas.drawArc(cx - r, cy - r, cx + r, cy + r, start, 75, false, paint);
-        postInvalidateDelayed(24);
+        paint.setStrokeWidth(r * .036f);
+        paint.setColor(color);
+        c.drawArc(x - r, y - r, x + r, y + r, (now % 1800) / 5f, 95, false, paint);
+      }
+      if (connected) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2);
+        paint.setColor((Math.round((1 - wave) * 80) << 24) | (color & 0xffffff));
+        c.drawCircle(x, y, r * (1.03f + wave * .17f), paint);
       }
     }
-    float size = power ? r * .85f : Math.min(w, h) * .7f;
-    canvas.save();
-    canvas.translate(cx - size / 2, cy - size * .55f);
-    canvas.scale(size / 64, size / 64);
-    Path shield = new Path();
-    shield.moveTo(32, 3);
-    shield.lineTo(58, 14);
-    shield.lineTo(58, 36);
-    shield.lineTo(32, 65);
-    shield.lineTo(6, 36);
-    shield.lineTo(6, 14);
-    shield.close();
-    paint.setShader(null);
-    paint.setStyle(Paint.Style.STROKE);
-    paint.setColor(gold);
-    paint.setStrokeWidth(3.4f);
-    paint.setStrokeJoin(Paint.Join.ROUND);
-    paint.setStrokeCap(Paint.Cap.ROUND);
-    canvas.drawPath(shield, paint);
-    Path n = new Path();
-    n.moveTo(18, 45);
-    n.lineTo(18, 21);
-    n.lineTo(45, 47);
-    n.lineTo(45, 21);
-    paint.setStrokeWidth(5.2f);
-    canvas.drawPath(n, paint);
-    canvas.restore();
     paint.setStyle(Paint.Style.FILL);
+    paint.setColor(Color.WHITE);
+    float size = power ? r * .84f : Math.min(getWidth(), getHeight()) * .83f;
+    c.drawBitmap(
+        logo, null, new RectF(x - size / 2, y - size / 2, x + size / 2, y + size / 2), paint);
+    if (power && motion && isShown() && getWindowVisibility() == VISIBLE)
+      postInvalidateDelayed(busy ? 24 : 48);
+  }
+
+  private Path face(float x, float y, float r) {
+    Path p = new Path();
+    switch (geometry) {
+      case "rounded":
+        p.addRoundRect(x - r, y - r, x + r, y + r, r * .3f, r * .3f, Path.Direction.CW);
+        break;
+      case "hexagon":
+        for (int i = 0; i < 6; i++) {
+          double a = Math.PI / 3 * i - Math.PI / 2;
+          float px = x + (float) Math.cos(a) * r, py = y + (float) Math.sin(a) * r;
+          if (i == 0) p.moveTo(px, py);
+          else p.lineTo(px, py);
+        }
+        p.close();
+        break;
+      case "shield":
+        p.moveTo(x, y - r);
+        p.lineTo(x + r, y - r * .6f);
+        p.lineTo(x + r * .85f, y + r * .35f);
+        p.quadTo(x + r * .6f, y + r * .8f, x, y + r);
+        p.quadTo(x - r * .6f, y + r * .8f, x - r * .85f, y + r * .35f);
+        p.lineTo(x - r, y - r * .6f);
+        p.close();
+        break;
+      default:
+        p.addCircle(x, y, r, Path.Direction.CW);
+    }
+    return p;
+  }
+
+  @Override
+  public boolean onTouchEvent(MotionEvent event) {
+    if (power && motion) {
+      if (event.getAction() == MotionEvent.ACTION_DOWN)
+        animate().scaleX(.94f).scaleY(.94f).setDuration(100).start();
+      else if (event.getAction() == MotionEvent.ACTION_UP
+          || event.getAction() == MotionEvent.ACTION_CANCEL)
+        animate()
+            .scaleX(1)
+            .scaleY(1)
+            .setDuration(230)
+            .setInterpolator(new android.view.animation.OvershootInterpolator())
+            .start();
+    }
+    return super.onTouchEvent(event);
   }
 }

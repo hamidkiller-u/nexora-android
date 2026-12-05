@@ -2,7 +2,7 @@
 
 نسخه بازسازی‌شده اندروید با سورس قابل ویرایش، رابط فارسی تیره و طلایی، و صفحه معرفی و دانلود فارسی/انگلیسی.
 
-**وضعیت: پیش‌انتشار 2.0.0؛ آماده انتشار عمومی نیست.** رابط و تست‌های منطق قابل ساخت هستند. موتور ARM از APK ارائه‌شده بازیابی شده و اتصال واقعی روی گوشی ARM هنوز باید تأیید شود. موتور روی ترجمه ARM شبیه‌ساز x86 کرش می‌کند؛ برنامه اکنون این محیط را پیش از بارگذاری موتور تشخیص می‌دهد.
+**وضعیت: پیش‌انتشار 2.1.0؛ آماده انتشار عمومی نیست.** رابط و تست‌های منطق قابل ساخت هستند. موتور ARM از APK ارائه‌شده بازیابی شده و اتصال واقعی روی گوشی ARM هنوز باید تأیید شود. موتور روی ترجمه ARM شبیه‌ساز x86 کرش می‌کند؛ برنامه اکنون این محیط را پیش از بارگذاری موتور تشخیص می‌دهد.
 
 ## Build
 
@@ -29,11 +29,20 @@ The script reads passwords into process environment variables and clears them af
 - HTTPS subscriptions with redirect restrictions, timeouts, a 4 MiB limit, usage/expiry headers, and preservation of existing servers on fetch failure.
 - Clipboard, local text/JSON files, incoming share intents, QR import and QR/link export.
 - Atomic local persistence, server search, favorites, rename/edit/delete, subscription management.
-- TCP response testing and selecting the quickest observed response; clearly distinguished from VPN connectivity.
+- HTTPS response testing through the native proxy: median of three attempts, variation and failed requests. Optional bounded download throughput (up to 1 MiB); maximum three speed-test candidates. These are momentary estimates, not guarantees.
 - Android foreground VPN service, stop notification, cancellation, core monitoring, IPv6 capture, per-app exclusions.
 - DNS selection, direct domain routing, Iranian IP/.ir direct routes, optional advertisement domain blocking.
-- Connected status requires HTTPS verification through the local SOCKS proxy, rather than only a running core.
+- Tunnel ready and HTTPS-verified connectivity are distinct states. A failed verification endpoint does not tear down a manually started tunnel; automatic best-server connection still requires verification.
 - Quick Settings tile and Android’s own always-on/block-without-VPN settings.
+
+## Android 2.1 revision
+
+- First-launch Persian/English selection, with fixed bottom navigation: Home right, Servers middle, Settings left.
+- Original dark/gold palette remains the default. Ten optional Windows-inspired palettes, light/dark/system modes, custom accent, button shapes and size, spacing, roundness, preset and animations.
+- Settings grouped for Android; battery and notification controls open the official Android settings for the user to approve.
+- QR Sync supports Nexora Transfer v1, exact original links, offline previews, selective additive imports, QR images and .nexora files. See [Android handoff](docs/QR-SYNC-ANDROID-fa.md).
+- OpenVPN, WireGuard and SSH profile import/management and external-client handoff only. Their native engines are **not bundled**. V2Ray-family profiles use the existing recovered engine.
+- HTTPS version policy can announce an update and require a minimum version. It fails open on network errors, never installs silently, and currently requires no forced update (`minimumVersionCode: 0`).
 
 ## Website
 
@@ -45,7 +54,7 @@ Prepare a deployable directory including the signed Android APK:
 ./scripts/prepare-site.ps1 -ApkPath 'app/build/outputs/apk/release/app-release.apk' -Destination '../Nexora-Website'
 ```
 
-Serve that directory on any static web host. The download works at `downloads/Nexora-Android-2.0.0-preview.apk`. Publishing this private repository does **not** publish the website. Private GitHub release assets require GitHub authentication. The display phone is an illustrative rendering, with clearly labeled sample data, rather than a claim about a live connection.
+Serve that directory on any static web host. The download works at `downloads/Nexora-Android-2.1.0-preview.apk`. The site at `https://hamidgogoli.ir` uses the single `nexora` Cloudflare Worker and serves both platform sections and public Android downloads. Deploy with `wrangler deploy --config web/wrangler.jsonc` after preparing the site download directory. Publishing this private repository alone does **not** publish the website. Private GitHub release assets require GitHub authentication. The display phone is an illustrative rendering, with clearly labeled sample data, rather than a claim about a live connection.
 
 ## Source ownership and native dependency
 
