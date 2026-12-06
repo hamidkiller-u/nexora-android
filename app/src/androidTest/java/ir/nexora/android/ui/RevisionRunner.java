@@ -128,7 +128,7 @@ public final class RevisionRunner extends Instrumentation {
       shot("revision-servers-fa");
       runOnMainSync(
           () -> {
-            TextView row = find(activity.getWindow().getDecorView(), "US 1.3");
+            TextView row = find(activity.getWindow().getDecorView(), activity.displayName(store.snapshot().get(0)));
             View parent = (View) row.getParent().getParent().getParent();
             parent.performClick();
           });

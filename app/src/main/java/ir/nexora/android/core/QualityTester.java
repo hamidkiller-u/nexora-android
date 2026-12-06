@@ -42,8 +42,8 @@ public final class QualityTester {
           q =
               measure(
                   new Proxy(
-                      Proxy.Type.SOCKS,
-                      new InetSocketAddress("127.0.0.1", store.prefs.getInt("socksPort", 10808))),
+                      Proxy.Type.HTTP,
+                      new InetSocketAddress("127.0.0.1", store.prefs.getInt("httpPort", 10809))),
                   speed);
         } catch (Throwable error) {
           q = Quality.samples(Collections.emptyList(), 3);
@@ -72,14 +72,9 @@ public final class QualityTester {
     List<Integer> samples = new ArrayList<>();
     for (int i = 0; i < 3 && !cancelled; i++) {
       long start = System.nanoTime();
-      HttpURLConnection c = open(TEST_URL + "?nexora=" + start, proxy, 4500);
-      try {
-        if (c.getResponseCode() == 204)
-          samples.add(Math.max(1, (int) ((System.nanoTime() - start) / 1000000)));
-      } catch (IOException ignored) {
-      } finally {
-        c.disconnect();
-      }
+      try { samples.add(ConnectivityProbe.verify(proxy)); }
+      catch (IOException ignored) { }
+
     }
     Quality q = Quality.samples(samples, 3);
     if (speed && q.latency > 0 && !cancelled) {

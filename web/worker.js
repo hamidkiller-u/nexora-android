@@ -1,12 +1,13 @@
-const APK = "/downloads/Nexora-Android-2.1.0-preview.apk";
+const APK = "/downloads/Nexora-Android-2.3.0.apk";
+const LEGACY_APK = "/downloads/Nexora-Android-2.1.0-preview.apk";
 
-async function download(request, env) {
-  const metadata = await env.ASSETS.fetch(new Request(new URL("/downloads/apk-manifest.json", request.url)));
+async function download(request, env, manifestPath = "/downloads/apk-manifest.json", contentType = "application/vnd.android.package-archive") {
+  const metadata = await env.ASSETS.fetch(new Request(new URL(manifestPath, request.url)));
   if (!metadata.ok) return new Response("Download is being prepared", { status: 503 });
   const manifest = await metadata.json();
   const etag = '"' + manifest.sha256 + '"';
   const headers = new Headers({
-    "Content-Type": "application/vnd.android.package-archive",
+    "Content-Type": contentType,
     "Content-Disposition": 'attachment; filename="' + manifest.name + '"',
     "Accept-Ranges": "bytes", "ETag": etag, "Cache-Control": "no-cache",
     "X-Nexora-Build": String(manifest.build), "X-Content-Type-Options": "nosniff"
@@ -66,7 +67,9 @@ async function download(request, env) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (path === APK && (request.method === "GET" || request.method === "HEAD")) return download(request,env);
+    if ((path === APK || path === LEGACY_APK) && (request.method === "GET" || request.method === "HEAD")) return download(request,env);
+    if (path === "/downloads/Nexora-2.3.0-build204-source.zip" && (request.method === "GET" || request.method === "HEAD"))
+      return download(request, env, "/downloads/source-manifest.json", "application/zip");
     const response = await env.ASSETS.fetch(request);
     const result = new Response(response.body, response);
     result.headers.set("X-Content-Type-Options", "nosniff");

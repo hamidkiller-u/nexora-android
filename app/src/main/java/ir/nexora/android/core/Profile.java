@@ -8,6 +8,8 @@ public final class Profile {
   public String id, name, raw, protocol, host, group;
   public int port, latency = -1;
   public boolean favorite;
+  public volatile long pingAt;
+  public volatile int pingStatus;
 
   public boolean external() {
     return protocol.equals("openvpn") || protocol.equals("wireguard") || protocol.equals("ssh");
@@ -45,7 +47,7 @@ public final class Profile {
         .put("raw", raw)
         .put("name", name)
         .put("group", group)
-        .put("favorite", favorite);
+        .put("favorite", favorite).put("latency", latency).put("pingAt", pingAt).put("pingStatus", pingStatus);
   }
 
   public static Profile fromJson(JSONObject o) throws Exception {
@@ -53,6 +55,7 @@ public final class Profile {
     p.name = o.optString("name", p.name);
     p.assignGroup(o.optString("group", "manual"));
     p.favorite = o.optBoolean("favorite");
+    p.latency = o.optInt("latency", -1); p.pingAt = o.optLong("pingAt"); p.pingStatus = o.optInt("pingStatus");
     return p;
   }
 }

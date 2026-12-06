@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$SigningDirectory)
+param([Parameter(Mandatory=$true)][string]$SigningDirectory, [string]$RepositoryInitScript)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
 $privateDirectory = (Resolve-Path -LiteralPath $SigningDirectory).Path
@@ -9,7 +9,9 @@ $env:NEXORA_KEY_PASSWORD = $secrets.keyPassword
 $env:NEXORA_KEY_ALIAS = $secrets.alias
 try {
     Push-Location $project
-    & .\gradlew.bat assembleRelease testDebugUnitTest
+    $buildArguments = @('--max-workers=2', 'assembleRelease', 'testDebugUnitTest', 'lintDebug')
+    if ($RepositoryInitScript) { $buildArguments += @('--offline', '-I', $RepositoryInitScript) }
+    & .\gradlew.bat @buildArguments
     if ($LASTEXITCODE -ne 0) { throw 'Release build failed.' }
 } finally {
     Pop-Location

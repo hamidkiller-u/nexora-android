@@ -19,6 +19,9 @@ public final class NexoraVpnService extends VpnService {
   public static final String BEST = "ir.nexora.android.BEST";
   private boolean coreLeased;
   private boolean bestMode;
+  public static volatile boolean proxyMode;
+  private volatile String currentName = "";
+  private int probeTick;
   private int bestAttempts;
   private final java.util.Set<String> attempted = new java.util.HashSet<>();
   public static final String STOP = "ir.nexora.android.STOP", CHANGED = "ir.nexora.android.STATE";
@@ -44,6 +47,11 @@ public final class NexoraVpnService extends VpnService {
 
   @Override
   public int onStartCommand(Intent intent, int flags, int startId) {
+    if (intent != null && "ir.nexora.android.RESTORE_NOTIFICATION".equals(intent.getAction())) {
+      if (phase.equals("connecting") || phase.equals("connected") || phase.equals("ready"))
+        getSystemService(NotificationManager.class).notify(10, notification(currentName));
+      return START_NOT_STICKY;
+    }
     if (intent != null && STOP.equals(intent.getAction())) {
       QualityTester.cancelled = true;
       int token = generation.incrementAndGet();
@@ -108,6 +116,10 @@ public final class NexoraVpnService extends VpnService {
       EngineRuntime.start(this, p, store.prefs);
       if (cancelled(token)) return;
 
+      proxyMode = store.prefs.getString("connectionMode", "tun").equals("proxy");
+      currentName = p.name;
+      probeTick = 0;
+      if (!proxyMode) {
       Builder builder =
           new Builder()
               .setSession(p.name)
@@ -133,12 +145,13 @@ public final class NexoraVpnService extends VpnService {
       detachedFd = tun.detachFd();
       Tunnel.startTunnel(detachedFd, "127.0.0.1", store.prefs.getInt("socksPort", 10808), 1500);
       detachedFd = -1; // Successful start transfers ownership to the native tunnel.
+      }
       if (cancelled(token)) return;
       // A running core alone does not prove that the remote server works.
-      state("ready", "");
+      state("connecting", "");
       boolean verified = false;
       try {
-        verifyProxy(store.prefs.getInt("socksPort", 10808));
+        verifyProxy(store.prefs.getInt("httpPort", 10809));
         verified = true;
       } catch (Exception probe) {
         if (bestMode) throw probe;
@@ -151,7 +164,7 @@ public final class NexoraVpnService extends VpnService {
           worker.scheduleWithFixedDelay(
               () -> {
                 try {
-                  if (!EngineRuntime.isRunning() || !Tunnel.isTunnelRunning())
+                  if (!EngineRuntime.isRunning() || (!proxyMode && !Tunnel.isTunnelRunning()))
                     throw new IOException("موتور اتصال متوقف شد");
                   // The recovered Xray stats API is unavailable while TUIC owns the proxy.
                   // A counter failure must not tear down an otherwise healthy VPN.
@@ -164,6 +177,14 @@ public final class NexoraVpnService extends VpnService {
                       up = traffic.optLong("up", traffic.optLong("uplink"));
                       down = traffic.optLong("down", traffic.optLong("downlink"));
                     } catch (Exception unavailableCounters) { up = 0; down = 0; }
+                  }
+                  // A failed destination check is retried; it never leaves the UI stuck forever.
+                  if (phase.equals("ready") && ++probeTick >= 15) {
+                    probeTick = 0;
+                    try {
+                      verifyProxy(store.prefs.getInt("httpPort", 10809));
+                      if (token == generation.get()) state("connected", "");
+                    } catch (Exception ignored) { }
                   }
                   sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
                 } catch (Throwable e) {
@@ -248,17 +269,8 @@ public final class NexoraVpnService extends VpnService {
   }
 
   private static void verifyProxy(int port) throws Exception {
-    Proxy proxy = new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1", port));
-    HttpURLConnection c =
-        (HttpURLConnection) new URL("https://www.gstatic.com/generate_204").openConnection(proxy);
-    c.setConnectTimeout(10000);
-    c.setReadTimeout(10000);
-    c.setInstanceFollowRedirects(false);
-    try {
-      if (c.getResponseCode() != 204) throw new IOException("Connectivity verification failed");
-    } finally {
-      c.disconnect();
-    }
+    Proxy proxy = new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", port));
+    ConnectivityProbe.verify(proxy);
   }
 
   private static boolean isSocksListening(int port) {
@@ -362,11 +374,16 @@ public final class NexoraVpnService extends VpnService {
         Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, "vpn-status-v3")
             : new Notification.Builder(this);
+    if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
     return b.setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle("Nexora VPN")
+        .setContentTitle(proxyMode ? "Nexora Proxy" : "Nexora VPN")
         .setContentText(text)
         .setContentIntent(open)
         .setOngoing(true)
+        .setAutoCancel(false)
+        .setDeleteIntent(PendingIntent.getService(this, 4,
+            new Intent(this, NexoraVpnService.class).setAction("ir.nexora.android.RESTORE_NOTIFICATION"),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
         .setOnlyAlertOnce(true)
         .setCategory(Notification.CATEGORY_SERVICE)
         .setShowWhen(false)

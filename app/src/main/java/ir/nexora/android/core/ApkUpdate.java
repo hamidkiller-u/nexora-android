@@ -1,0 +1,61 @@
+package ir.nexora.android.core;
+
+import android.content.Context;
+import android.content.pm.*;
+import android.os.Build;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+
+/** Download to private cache and verify package, version and signing key before installation. */
+public final class ApkUpdate {
+  public interface Progress { void changed(long bytes,long total); }
+  public static File download(Context context, UpdatePolicy policy, Progress progress) throws Exception {
+    File dir=new File(context.getCacheDir(),"exports"); dir.mkdirs();
+    File temp=new File(dir,"update.part"), apk=new File(dir,"Nexora-update.apk");
+    temp.delete(); apk.delete();
+    URL url=new URL(policy.url);
+    HttpURLConnection connection=null;
+    try {
+      for(int redirects=0;redirects<6;redirects++) {
+        if(!"https".equalsIgnoreCase(url.getProtocol()) || url.getUserInfo()!=null) throw new IOException("HTTPS_REQUIRED");
+        connection=(HttpURLConnection)url.openConnection();connection.setConnectTimeout(10000);connection.setReadTimeout(15000);connection.setInstanceFollowRedirects(false);
+        int status=connection.getResponseCode();
+        if(status==200)break;
+        if(!Arrays.asList(301,302,303,307,308).contains(status))throw new IOException("HTTP_"+status);
+        String location=connection.getHeaderField("Location"); if(location==null)throw new IOException("REDIRECT");
+        URL next=new URL(url,location);
+        String host=next.getHost().toLowerCase(Locale.ROOT);
+        if(!(host.equals("nexora.hamidgogoli.ir") || host.equals("github.com") || host.endsWith(".githubusercontent.com")))throw new IOException("REDIRECT_ORIGIN");
+        connection.disconnect(); connection=null;url=next;
+      }
+      if(connection==null || connection.getResponseCode()!=200)throw new IOException("REDIRECT_LIMIT");
+      long length=connection.getContentLengthLong(),count=0,last=0;
+      if(length>250L*1024*1024)throw new IOException("TOO_LARGE");
+      try(InputStream in=connection.getInputStream();OutputStream out=new FileOutputStream(temp)) {
+        byte[] buffer=new byte[32768];int n;
+        while((n=in.read(buffer))!=-1){
+          if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+          count+=n;if(count>250L*1024*1024)throw new IOException("TOO_LARGE");out.write(buffer,0,n);
+          if(System.currentTimeMillis()-last>150){progress.changed(count,length);last=System.currentTimeMillis();}
+        }
+      }
+      if(length>=0 && count!=length)throw new IOException("TRUNCATED");
+      verify(context,temp,policy.latest);
+      if(!temp.renameTo(apk))throw new IOException("CACHE_WRITE");
+      return apk;
+    } finally {if(connection!=null)connection.disconnect();temp.delete();}
+  }
+  @SuppressWarnings("deprecation")
+  public static void verify(Context context,File apk,int expectedVersion)throws Exception {
+    PackageManager pm=context.getPackageManager();int flags=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+    PackageInfo candidate=pm.getPackageArchiveInfo(apk.getAbsolutePath(),flags),installed=pm.getPackageInfo(context.getPackageName(),flags);
+    if(candidate==null || !context.getPackageName().equals(candidate.packageName))throw new IOException("PACKAGE_MISMATCH");
+    long next=Build.VERSION.SDK_INT>=28?candidate.getLongVersionCode():candidate.versionCode;
+    long current=Build.VERSION.SDK_INT>=28?installed.getLongVersionCode():installed.versionCode;
+    if(next!=expectedVersion || next<=current)throw new IOException("VERSION_MISMATCH");
+    Signature[] a=Build.VERSION.SDK_INT>=28?candidate.signingInfo.getApkContentsSigners():candidate.signatures;
+    Signature[] b=Build.VERSION.SDK_INT>=28?installed.signingInfo.getApkContentsSigners():installed.signatures;
+    if(a==null || b==null || !new HashSet<>(Arrays.asList(a)).equals(new HashSet<>(Arrays.asList(b))))throw new IOException("SIGNATURE_MISMATCH");
+  }
+}

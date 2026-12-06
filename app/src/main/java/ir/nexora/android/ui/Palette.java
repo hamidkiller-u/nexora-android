@@ -93,6 +93,10 @@ public final class Palette {
     return Color.parseColor(COLORS[index][2]);
   }
 
+  public static int color(int index, int role) {
+    return Color.parseColor(COLORS[index][role]);
+  }
+
   public int tint(float alpha) {
     return (Math.round(alpha * 255) << 24) | (accent & 0xffffff);
   }

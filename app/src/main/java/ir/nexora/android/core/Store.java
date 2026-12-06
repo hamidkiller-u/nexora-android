@@ -70,6 +70,8 @@ public final class Store {
   public synchronized void replaceGroup(JSONObject group, List<Profile> incoming) throws Exception {
     String id = group.getString("id");
     Profile previous = selected();
+    Map<String, Profile> old = new HashMap<>();
+    for (Profile p : profiles) old.put(p.id,p);
     Set<String> favorites = new HashSet<>();
     for (Profile p : profiles) if (p.favorite) favorites.add(p.id);
     profiles.removeIf(p -> p.group.equals(id));
@@ -78,6 +80,8 @@ public final class Store {
     for (Profile p : incoming) {
       p.assignGroup(id);
       p.favorite = favorites.contains(p.id);
+      Profile cached=old.get(p.id);
+      if(cached!=null){p.latency=cached.latency;p.pingAt=cached.pingAt;p.pingStatus=cached.pingStatus;}
     }
     Set<String> existing = new HashSet<>();
     for (Profile p : profiles) existing.add(p.id);

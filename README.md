@@ -2,7 +2,20 @@
 
 نسخه بازسازی‌شده اندروید با سورس قابل ویرایش، رابط فارسی تیره و طلایی، و صفحه معرفی و دانلود فارسی/انگلیسی.
 
-**وضعیت: پیش‌انتشار 2.1.0، ساخت 202؛ نسخه پایدار تأییدشده روی گوشی ARM نیست.** رابط و تست‌های منطق قابل ساخت هستند. موتور ARM از APK ارائه‌شده بازیابی شده و اتصال واقعی روی گوشی ARM هنوز باید تأیید شود. موتور روی ترجمه ARM شبیه‌ساز x86 کرش می‌کند؛ برنامه اکنون این محیط را پیش از بارگذاری موتور تشخیص می‌دهد.
+**وضعیت: پیش‌انتشار 2.3.0، ساخت 204؛ نسخه پایدار تأییدشده روی گوشی ARM نیست.** رابط و تست‌های منطق قابل ساخت هستند. موتور ARM از APK ارائه‌شده بازیابی شده و اتصال واقعی روی گوشی ARM هنوز باید تأیید شود. موتور روی ترجمه ARM شبیه‌ساز x86 کرش می‌کند؛ برنامه اکنون این محیط را پیش از بارگذاری موتور تشخیص می‌دهد.
+
+## Android 2.2 interface revision
+
+- Larger text and navigation; system Back returns from settings categories to settings, and from settings/servers to home.
+- Gold full-background adaptive launcher icon, retaining the existing brand artwork in the app.
+- Actual color previews for all themes, visible selected states and four server layouts.
+- Country/flag presentation preserves Persian provider labels and never rewrites original configuration data. Toggle off to show exact original names.
+- Fast endpoint TCP ping uses 12 parallel workers and a 1.2-second connect timeout; DNS resolution is subject to the Android resolver. This is reachability/latency, not authentication or a verified VPN connection. UDP-only profiles display an explicit unsupported result; use full quality tests for them.
+- Searchable app picker with real installed-app icons. Domain input accepts URLs and internationalized domain names.
+- In-app update downloads verify package ID, advertised version and the installed signing certificate before opening Android's installer. The user authorizes installation; there is no silent install. Policy comparisons use BuildConfig.VERSION_CODE.
+- Removed About copy and free-configuration source. Adult filtering has a short user-facing description.
+- Build 204 publishes the signed Android APK, source archive, website teaser and update metadata together.
+- The 30-second vertical teaser uses recorded app screens, sample profiles and the existing FATALITY recording by Kordhell. It does not show an authenticated live VPN session.
 
 ## Build
 
@@ -27,7 +40,7 @@ The script reads passwords into process environment variables and clears them af
 - Native Java Android UI, Persian RTL, vector brand mark, stateful connection control.
 - VLESS/Reality, VMess, Trojan, Shadowsocks, Hysteria 2 link parsing; WebSocket, gRPC, XHTTP and HTTP Upgrade configuration generation. Protocol connectivity remains subject to ARM device testing.
 - TUIC profiles use sing-box 1.14.7 through the Android libbox AAR; other imported V2Ray profiles continue to use the recovered Xray core. The sing-box Android wrapper is GPL-3.0; review the bundled notice and source-distribution obligations before publishing an APK.
-- Settings include one public free subscription source, operated by Free Nodes Radar. Public servers are third-party operated, may disappear, and are not endorsed or monitored by Nexora.
+- Built-in free configuration sources and their entry points have been removed. User-supplied subscriptions remain supported.
 - HTTPS subscriptions with redirect restrictions, timeouts, a 4 MiB limit, usage/expiry headers, and preservation of existing servers on fetch failure.
 - Clipboard, local text/JSON files, incoming share intents, QR import and QR/link export.
 - Atomic local persistence, server search, favorites, rename/edit/delete, subscription management.
@@ -71,9 +84,21 @@ See [validation](docs/VALIDATION.md), [feature parity](docs/FEATURE-PARITY.md), 
 - DNSTT: native TCP tunnel, public-key/domain/resolver form, link/QR/subscription import and explicit UDP limitations. See [DNSTT guide](docs/DNSTT-fa.md).
 - TUIC uses the same engine dispatcher for quality tests and VPN; custom proxy ports, bootstrap DNS, direct domains, Iranian routes, ads/adult rule sets and DNS strategy are applied.
 - Xray TLS fragmentation is the optional anti-DPI tool; no universal bypass guarantee is made.
-- Public feed is opt-in from Add connection or subscription settings; profiles are never bundled as working private servers.
+- Historical build 202 included an optional public feed; build 203 removes it completely from app and instrumentation.
 - Android intent handling recognizes TUIC and DNSTT. Android 7 process cleanup is supported.
 - DNSTT source and vendored dependencies, upstream sing-box 1.14.7 source and the libbox Java wrapper are included under `native/`. Upstream source is preserved, but the libbox binary has not been reproduced from it. Recovered Xray/tun2socks JNI wrapper source remains unavailable.
 - The Worker streams the APK from bounded static parts with HTTP range/HEAD/ETag support. Use `python scripts/prepare-download.py <signed-apk> site/downloads` before deployment. Ordinary static-host bundles can continue using `scripts/prepare-site.ps1` and a complete APK file.
 
 The native engines run in separate Android processes: the VPN/main process owns recovered Xray/tun2socks; a private bound `:singbox` process owns libbox. The Gradle preparation task removes duplicate `go.*` classes from the prebuilt AAR and keeps the application bridge, which selects one native library per process.
+
+## Android 2.3 / build 204
+
+- TUN/VPN captures device traffic; local proxy mode runs SOCKS5 and HTTP without creating a VPN interface. Other apps must explicitly use the proxy in that mode.
+- Android HTTPS probes use HTTP CONNECT, independent destinations, bounded timeouts and automatic retries after failure. A listening core alone is never reported as verified internet access.
+- Last successful ping and its timestamp survive restart and subscription refresh. Cards sort by ping; tapping a ping chip tests that server without reconnecting the VPN. TCP endpoint latency is not an authenticated tunnel test; UDP-only profiles are explicitly marked.
+- Country/flag chips occupy a fixed row, independent of original profile names. Original configuration data is preserved.
+- Server lists use selection cards with counts. Settings use bordered rows, fewer top-level categories and fewer appearance controls.
+- Back from an empty/cancelled import returns to the chooser; successful imports open Servers. Home Back asks before leaving and keeps an active service running.
+- Automatic subscription refresh defaults on and uses a persisted Android JobScheduler job plus on-open checks. Android controls background job timing.
+- The foreground notification is ongoing, not auto-cancelled, and re-posted on dismissal while the service is active. Android still controls system notification permissions and visibility.
+- Validation: 57 unit tests, 14 emulator regression checks, debug lint and signed release build. The release certificate matches build 203. Real ARM VPN connectivity requires an ARM device and working provider credentials; it was not asserted by the x86 emulator tests.

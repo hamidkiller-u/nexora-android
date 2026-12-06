@@ -1,3 +1,13 @@
+# Android 2.2 / build 203 — current verification
+
+See `UI-REFRESH-fa.md` for the current changes, tests, teaser and remaining limits. Website/GitHub publication was not performed.
+
+52 unit tests; 21 distinct UI checks; Android VPN permission step; signed build202→203 install upgrade passed. Lint: 0 errors, 27 warnings. Physical ARM VPN and live update delivery remain unverified.
+
+---
+
+Historical validation follows; its public-feed and website statements do not describe build 203.
+
 # Build 202 validation — 2026-12-05
 
 - Signed release, 48 Java unit tests passed (parsing, Reality/Fragment, TUIC settings and DNS bootstrap, DNSTT validation/TCP DNS/UDP blocking, transfers, quality and imports).

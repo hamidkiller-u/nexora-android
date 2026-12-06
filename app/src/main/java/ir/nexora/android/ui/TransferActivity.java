@@ -105,7 +105,7 @@ public final class TransferActivity extends Activity {
   TextView label(String text, int size, int color) {
     TextView t = new TextView(this);
     t.setText(text);
-    t.setTextSize(size);
+    t.setTextSize(Math.max(14, size+2));
     t.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
     t.setTextDirection(Language.english ? View.TEXT_DIRECTION_LTR : View.TEXT_DIRECTION_RTL);
     t.setTextColor(color);
@@ -524,6 +524,8 @@ public final class TransferActivity extends Activity {
                               if (!receiveText.getText().toString().equals(snapshot))
                                 throw new IOException("INPUT_CHANGED");
                               int count = store.importTransfer(envelope, settings.isChecked());
+                              setResult(RESULT_OK);
+                              finish();
                               message(
                                   count
                                       + tr(

@@ -15,7 +15,7 @@ public final class ProfileProvider extends ContentProvider {
 
   private File file(Uri uri) throws FileNotFoundException {
     String name = uri.getLastPathSegment();
-    if (!"Nexora.conf".equals(name) && !"Nexora.ovpn".equals(name))
+    if (!"Nexora.conf".equals(name) && !"Nexora.ovpn".equals(name) && !"Nexora-update.apk".equals(name))
       throw new FileNotFoundException();
     return new File(new File(getContext().getCacheDir(), "exports"), name);
   }
@@ -26,6 +26,7 @@ public final class ProfileProvider extends ContentProvider {
   }
 
   public String getType(Uri uri) {
+    if (uri.toString().endsWith(".apk")) return "application/vnd.android.package-archive";
     return uri.toString().endsWith(".ovpn")
         ? "application/x-openvpn-profile"
         : "application/octet-stream";

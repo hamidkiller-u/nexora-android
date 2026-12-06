@@ -8,9 +8,8 @@ import java.net.*;
 
 /** Checks actual native sing-box lifecycle; no VPN or external server required. */
 public final class EngineRunner extends Instrumentation {
-  private boolean freeFeed;
   private String dnsttPublicKey;
-  public void onCreate(Bundle args) { super.onCreate(args); freeFeed="true".equals(args.getString("freeFeed")); dnsttPublicKey=args.getString("dnsttPublicKey"); start(); }
+  public void onCreate(Bundle args) { super.onCreate(args); dnsttPublicKey=args.getString("dnsttPublicKey"); start(); }
   public void onStart() {
     Bundle result = new Bundle();
     try {
@@ -38,8 +37,7 @@ public final class EngineRunner extends Instrumentation {
         } finally { DnsttRuntime.stop(); }
         if(DnsttRuntime.isRunning()) throw new Exception("DNSTT failed to stop");
       }
-      if (!freeFeed) System.out.println("Native lifecycle verified without external DNS");
-      if (freeFeed && SubscriptionClient.fetch("https://radarhub.top/v2ray.txt","Public test",null).profiles.isEmpty()) throw new Exception("Empty free feed");
+      System.out.println("Native lifecycle verified without external DNS");
       result.putString("stream","PASS native sing-box start, local SOCKS listener, stop and restart\n");
       finish(Activity.RESULT_OK,result);
     } catch(Throwable error) {
