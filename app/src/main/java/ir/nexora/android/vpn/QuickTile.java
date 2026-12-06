@@ -34,7 +34,7 @@ public final class QuickTile extends TileService {
       onStartListening();
       return;
     }
-    Intent intent = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    Intent intent = new Intent(this, MainActivity.class).putExtra("connect",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     if (Build.VERSION.SDK_INT >= 34)
       startActivityAndCollapse(
           PendingIntent.getActivity(this, 8, intent, PendingIntent.FLAG_IMMUTABLE));

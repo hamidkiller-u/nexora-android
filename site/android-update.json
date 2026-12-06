@@ -1,9 +1,16 @@
 {
-  "latestVersionCode": 205,
+  "latestVersionCode": 206,
   "minimumVersionCode": 0,
-  "versionName": "2.3.1",
-  "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.3.1.apk",
-  "sha256": "c41cc3b9fed7822fb33663beea943b524698721397fbef0ad04fbd2184180a8c",
-  "notesFa": "بازسازی کادرهای تنظیمات و مدیریت، بازگشت ترجمه نام کانفیگ‌ها و شخصی‌سازی، تعویض خودکار بهترین سرور هنگام اتصال و گزینه دیگر نپرس برای قطع اتصال.",
-  "notesEn": "Rebuilt settings and management cards, restored profile-label translation and personalization, best-server switching while connected and a do-not-ask disconnect choice."
+  "versionName": "2.4.0",
+  "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.4.0.apk",
+  "sha256": "51c561f494cd361596e8a620e7ae38df07e8c5ac7c4c10373dabfd3fe03af5c0",
+  "notesFa": "ورود دسته‌ای در یک گروه، اصلاح گروه‌های قدیمی، فهرست سریع‌تر، ترجمه نام‌ها، ویجت اتصال، اصلاح انتخاب بهترین سرور و آماده‌سازی دریافت کم‌حجم آپدیت‌های بعدی.",
+  "notesEn": "Automatic batch groups, repaired legacy groups, faster large lists, translated labels, connection widget, best-server fixes and delta downloads for future updates.",
+  "deltas": [
+    {
+      "fromVersionCode": 205,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-205-206.nxd",
+      "sha256": "21372a906bcc86b9460ab99c5451cd4066a2273f3bae7425225daf5c3120d6fe"
+    }
+  ]
 }

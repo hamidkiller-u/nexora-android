@@ -1,4 +1,4 @@
-const APK = "/downloads/Nexora-Android-2.3.1.apk";
+const APK = "/downloads/Nexora-Android-2.4.0.apk";
 const LEGACY_APK = "/downloads/Nexora-Android-2.1.0-preview.apk";
 
 async function download(request, env, manifestPath = "/downloads/apk-manifest.json", contentType = "application/vnd.android.package-archive") {
@@ -86,8 +86,10 @@ export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if ((path === APK || path === LEGACY_APK) && (request.method === "GET" || request.method === "HEAD")) return download(request,env);
-    if (path === "/downloads/Nexora-2.3.1-build205-source.zip" && (request.method === "GET" || request.method === "HEAD"))
+    if (path === "/downloads/Nexora-2.4.0-build206-source.zip" && (request.method === "GET" || request.method === "HEAD"))
       return download(request, env, "/downloads/source-manifest.json", "application/zip");
+    if (/^\/downloads\/Nexora-delta-\d+-206\.nxd$/.test(path) && (request.method === "GET" || request.method === "HEAD"))
+      return download(request,env,"/downloads/delta-manifest.json","application/octet-stream");
     const response = await env.ASSETS.fetch(request);
     const result = new Response(response.body, response);
     result.headers.set("X-Content-Type-Options", "nosniff");

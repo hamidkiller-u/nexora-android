@@ -89,6 +89,8 @@ public final class LinkParser {
       return new Profile(raw, v.optString("ps", host), proto, host, port);
     }
     String normalized = normalize(raw);
+    int labelStart = normalized.indexOf('#');
+    if (labelStart >= 0) normalized = normalized.substring(0,labelStart+1) + normalized.substring(labelStart+1).replace(" ", "%20");
     URI u = new URI(normalized);
     String host = u.getHost();
     int port = u.getPort();
@@ -118,6 +120,8 @@ public final class LinkParser {
   }
 
   static String normalize(String raw) {
+    int fragmentAt = raw.indexOf('#');
+    if(fragmentAt>=0)raw=raw.substring(0,fragmentAt+1)+raw.substring(fragmentAt+1).replace(" ","%20");
     if (!raw.toLowerCase(Locale.ROOT).startsWith("ss://")) return raw;
     String body = raw.substring(5);
     int hash = body.indexOf('#');
@@ -133,12 +137,16 @@ public final class LinkParser {
     Set<String> ids = new HashSet<>();
     if (body.startsWith("[")) {
       JSONArray a = new JSONArray(body);
-      for (int i = 0; i < a.length(); i++) out.add(parse(a.getJSONObject(i).toString()));
+      for (int i = 0; i < a.length(); i++) {
+        Object item=a.get(i);
+        Profile p=item instanceof String?ExternalProfiles.parseOrV2Ray((String)item):parse(a.getJSONObject(i).toString());
+        out.add(p);
+      }
       return out;
     }
     if (body.startsWith("{")) return new ArrayList<>(Arrays.asList(parse(body)));
     if (!body.contains("://")) body = unbase64(body);
-    for (String line : body.split("\\r?\\n")) {
+    for (String line : body.split("[\\r\\n]+|\\s+(?=(?i:vless|vmess|trojan|ss|hy2|hysteria2|tuic|dnstt)://)")) {
       if (line.trim().isEmpty() || line.trim().startsWith("#")) continue;
       try {
         Profile p = parse(line);

@@ -9,7 +9,7 @@
 کانفیگ‌های تو. سرورهای تو. اتصال، به سبک تو.
 
 [![Android](https://img.shields.io/badge/Android-7%2B-3DDC84?style=flat-square)](https://nexora.hamidgogoli.ir/#android-download)
-[![Release](https://img.shields.io/badge/Release-2.3.1-d7a94d?style=flat-square)](https://github.com/hamidkiller-u/nexora-android/releases/latest)
+[![Release](https://img.shields.io/badge/Release-2.4.0-d7a94d?style=flat-square)](https://github.com/hamidkiller-u/nexora-android/releases/latest)
 [![Build](https://github.com/hamidkiller-u/nexora-android/actions/workflows/android.yml/badge.svg)](https://github.com/hamidkiller-u/nexora-android/actions/workflows/android.yml)
 
 [**دانلود**](#دانلود) · [**قابلیت‌ها**](#features) · [**تماشای تیزر**](https://nexora.hamidgogoli.ir/?lang=fa#teaser) · [**وب‌سایت**](https://nexora.hamidgogoli.ir/?lang=fa)
@@ -24,13 +24,20 @@
 <img src="docs/assets/android-interface.jpg" alt="تصاویر واقعی صفحه خانه، فهرست سرورها و تم‌های نکسورا اندروید با کانفیگ‌های نمایشی" width="900" />
 </div>
 
+## تغییرات ۲.۴.۰
+
+- ورود گروهی کانفیگ‌ها و انتقال چند کانفیگ در یک گروه؛ ترمیم گروه‌های دستی پراکنده قبلی.
+- نمایش مرحله‌ای لیست‌های بزرگ، ترجمه سریع‌تر کشورها، کادر تنظیمات و ویجت اتصال.
+- حذف اعلان‌های اضافی و تنظیمات تست کیفیت؛ اصلاح جستجوی بهترین سرور و خروج از اتصال تأییدنشده.
+- آپدیت داخل برنامه با دریافت تغییرات، در صورت انتشار بسته سازگار. ارتقای اول از نسخه‌های قدیمی فایل کامل است.
+
 ## دانلود
 
-**نسخهٔ ۲.۳.۱ · بیلد ۲۰۵ · اندروید ۷ و بالاتر**
+**نسخهٔ ۲.۴.۰ · بیلد ۲۰۶ · اندروید ۷ و بالاتر**
 
 | گوشی شما | فایل نصب |
 | ---: | ---: |
-| **ARM64 یا ARMv7** | [**دانلود فایل APK اندروید**](https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.3.1.apk) |
+| **ARM64 یا ARMv7** | [**دانلود فایل APK اندروید**](https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.4.0.apk) |
 
 هر دو معماری ARM در همین فایل قرار دارند. فایل را باز کن و نصب را با نصب‌کنندهٔ اندروید تأیید کن.
 
@@ -98,7 +105,7 @@ TUN با رابط VPN اندروید، ترافیک دستگاه را طبق ق�
 <details>
 <summary><b>نسخهٔ قبلی مستقیم به‌روز می‌شود؟</b></summary>
 
-بیلد ۲۰۵ با همان گواهی امضای بیلد ۲۰۳ ساخته شده است. نسخهٔ اصلی ۱.۰.۱ کلید متفاوتی داشت؛ پیش از جایگزینی آن نصب قدیمی، باید از کانفیگ‌ها خروجی گرفت.
+بیلد ۲۰۶ با همان گواهی امضای بیلد ۲۰۳ ساخته شده است. نسخهٔ اصلی ۱.۰.۱ کلید متفاوتی داشت؛ پیش از جایگزینی آن نصب قدیمی، باید از کانفیگ‌ها خروجی گرفت.
 
 </details>
 
@@ -110,7 +117,7 @@ TUN با رابط VPN اندروید، ترافیک دستگاه را طبق ق�
 <summary><b>برای توسعه‌دهندگان: ساخت، بررسی‌ها و اجزای شخص ثالث</b></summary>
 
 - [راهنمای ساخت و جزئیات اجزای بومی](docs/DEVELOPMENT.md)
-- [بررسی‌های بیلد ۲۰۵ و پوشش تست‌ها](docs/BUILD205-VALIDATION.md)
+- [بررسی‌های بیلد ۲۰۶ و پوشش تست‌ها](docs/BUILD206-VALIDATION.md)
 - [یادداشت موتورهای بومی](docs/NATIVE-CORE.md)
 - [قالب QR Sync و انتقال اندروید](docs/QR-SYNC-ANDROID-fa.md)
 - [مجوز GPL-3.0](LICENSE)

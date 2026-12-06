@@ -42,16 +42,11 @@ public final class NexoraVpnService extends VpnService {
       getSystemService(NotificationManager.class)
           .createNotificationChannel(
               new NotificationChannel(
-                  "vpn-status-v3", "Nexora connection", NotificationManager.IMPORTANCE_HIGH));
+                  "vpn-status-v4", "Nexora connection", NotificationManager.IMPORTANCE_LOW));
   }
 
   @Override
   public int onStartCommand(Intent intent, int flags, int startId) {
-    if (intent != null && "ir.nexora.android.RESTORE_NOTIFICATION".equals(intent.getAction())) {
-      if (phase.equals("connecting") || phase.equals("connected") || phase.equals("ready"))
-        getSystemService(NotificationManager.class).notify(10, notification(currentName));
-      return START_NOT_STICKY;
-    }
     if (intent != null && STOP.equals(intent.getAction())) {
       QualityTester.cancelled = true;
       int token = generation.incrementAndGet();
@@ -73,6 +68,7 @@ public final class NexoraVpnService extends VpnService {
     // Its core and TUN are released before the quality tester acquires the engine lease.
     QualityTester.cancelled = true;
     getSystemService(NotificationManager.class).cancel(11);
+    proxyMode = getSharedPreferences("settings", MODE_PRIVATE).getString("connectionMode", "tun").equals("proxy");
     startForeground(10, notification(Language.tr("در حال اتصال…", "Connecting…")));
     int token = generation.incrementAndGet();
     state("connecting", "");
@@ -100,8 +96,7 @@ public final class NexoraVpnService extends VpnService {
                 store.snapshot(),
                 store.prefs.getBoolean("speedFirst", false),
                 (done, total, profile) ->
-                    getSystemService(NotificationManager.class)
-                        .notify(
+                    startForeground(
                             10,
                             notification(
                                 Language.tr("بررسی بهترین سرور ", "Finding best server ")
@@ -110,9 +105,7 @@ public final class NexoraVpnService extends VpnService {
                                     + total)));
         if (cancelled(token)) return;
         if (best == null) {
-          // Restore the previous profile when the search finds no working alternative.
-          if (p.external()) throw new IOException("No verified server");
-          bestMode = false;
+          throw new IOException("No verified server");
         } else {
           store.select(best);
           p = best;
@@ -127,6 +120,12 @@ public final class NexoraVpnService extends VpnService {
       CoreRuntime.initialize(this);
       nativeReady = true;
       EngineRuntime.start(this, p, store.prefs);
+      long deadline = SystemClock.elapsedRealtime() + 5000;
+      while (!isSocksListening(store.prefs.getInt("socksPort",10808))) {
+        if (cancelled(token)) return;
+        if (SystemClock.elapsedRealtime() >= deadline) throw new IOException("Proxy listener unavailable");
+        Thread.sleep(100);
+      }
       if (cancelled(token)) return;
 
       proxyMode = store.prefs.getString("connectionMode", "tun").equals("proxy");
@@ -162,17 +161,11 @@ public final class NexoraVpnService extends VpnService {
       if (cancelled(token)) return;
       // A running core alone does not prove that the remote server works.
       state("connecting", "");
-      boolean verified = false;
-      try {
-        verifyProxy(store.prefs.getInt("httpPort", 10809));
-        verified = true;
-      } catch (Exception probe) {
-        if (bestMode) throw probe;
-      }
+      verifyProxy(store.prefs.getInt("httpPort", 10809));
       if (cancelled(token)) return;
       started = SystemClock.elapsedRealtime();
-      state(verified ? "connected" : "ready", "");
-      getSystemService(NotificationManager.class).notify(10, notification(p.name));
+      state("connected", "");
+      startForeground(10, notification(p.name));
       monitor =
           worker.scheduleWithFixedDelay(
               () -> {
@@ -333,45 +326,12 @@ public final class NexoraVpnService extends VpnService {
     message = Language.t(text);
     sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
     QuickTile.refresh(this);
+    ConnectionWidget.refresh(this);
   }
 
   private void finish() {
     stopForeground(true);
-    try {
-      Store store = Store.get(this);
-      if (store.prefs.getBoolean("statusAlerts", true)) {
-        PendingIntent open =
-            PendingIntent.getActivity(
-                this,
-                2,
-                new Intent(this, MainActivity.class).putExtra("connect", true),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b =
-            Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(this, "vpn-status-v3")
-                : new Notification.Builder(this);
-        getSystemService(NotificationManager.class)
-            .notify(
-                11,
-                b.setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle("Nexora")
-                    .setContentText(
-                        phase.equals("error")
-                            ? Language.tr("اتصال برقرار نشد", "Connection failed")
-                            : Language.tr("اتصال قطع شد", "Disconnected"))
-                    .setContentIntent(open)
-                    .setAutoCancel(true)
-                    .addAction(
-                        new Notification.Action.Builder(
-                                android.graphics.drawable.Icon.createWithResource(
-                                    this, R.drawable.ic_notification),
-                                Language.tr("اتصال", "Connect"),
-                                open)
-                            .build())
-                    .build());
-      }
-    } catch (Exception ignored) {
-    }
+    getSystemService(NotificationManager.class).cancel(11);
     stopSelf();
   }
 
@@ -387,7 +347,7 @@ public final class NexoraVpnService extends VpnService {
             PendingIntent.FLAG_IMMUTABLE);
     Notification.Builder b =
         Build.VERSION.SDK_INT >= 26
-            ? new Notification.Builder(this, "vpn-status-v3")
+            ? new Notification.Builder(this, "vpn-status-v4")
             : new Notification.Builder(this);
     if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
     return b.setSmallIcon(R.drawable.ic_notification)
@@ -396,9 +356,6 @@ public final class NexoraVpnService extends VpnService {
         .setContentIntent(open)
         .setOngoing(true)
         .setAutoCancel(false)
-        .setDeleteIntent(PendingIntent.getService(this, 4,
-            new Intent(this, NexoraVpnService.class).setAction("ir.nexora.android.RESTORE_NOTIFICATION"),
-            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
         .setOnlyAlertOnce(true)
         .setCategory(Notification.CATEGORY_SERVICE)
         .setShowWhen(false)

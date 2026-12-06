@@ -9,7 +9,7 @@
 Your configurations. Your servers. Your connection.
 
 [![Android](https://img.shields.io/badge/Android-7%2B-3DDC84?style=flat-square)](https://nexora.hamidgogoli.ir/#android-download)
-[![Release](https://img.shields.io/badge/Release-2.3.1-d7a94d?style=flat-square)](https://github.com/hamidkiller-u/nexora-android/releases/latest)
+[![Release](https://img.shields.io/badge/Release-2.4.0-d7a94d?style=flat-square)](https://github.com/hamidkiller-u/nexora-android/releases/latest)
 [![Build](https://github.com/hamidkiller-u/nexora-android/actions/workflows/android.yml/badge.svg)](https://github.com/hamidkiller-u/nexora-android/actions/workflows/android.yml)
 
 [**Download**](#download) · [**Features**](#features) · [**Watch the teaser**](https://nexora.hamidgogoli.ir/?lang=en#teaser) · [**Website**](https://nexora.hamidgogoli.ir/?lang=en)
@@ -24,15 +24,22 @@ Nexora brings configurations, subscriptions and connections together on Android.
 
 ## Download
 
-**Version 2.3.1 · Build 205 · Android 7 or newer**
+**Version 2.4.0 · Build 206 · Android 7 or newer**
 
 | Your Android device | Package |
 | :--- | :--- |
-| **ARM64 or ARMv7** | [**Download Android APK**](https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.3.1.apk) |
+| **ARM64 or ARMv7** | [**Download Android APK**](https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.4.0.apk) |
 
 The same APK includes both supported ARM architectures. Open the file and confirm installation with Android's package installer.
 
 [All releases](https://github.com/hamidkiller-u/nexora-android/releases) · [Download from the website](https://nexora.hamidgogoli.ir/?lang=en#android-download)
+
+## New in 2.4.0
+
+- Pasted and transferred configuration batches create one automatic group. Legacy fragmented manual groups are repaired.
+- Faster large lists, cached country labels and clearer bordered settings. Home-screen connection widget, with extra disconnect/error notifications removed.
+- Best-server search covers later entries, clears old results and waits for proxy startup. Failed verification stops with an error.
+- In-app updates can download exact binary changes for future compatible versions. The first upgrade from older versions is a full APK; later patches retain Android's signature and installer checks.
 
 ## Features
 
@@ -43,7 +50,7 @@ The same APK includes both supported ARM architectures. Open the file and confir
 - **Decide what goes where.** Exclude selected apps or domains from the VPN, choose DNS settings, and optionally route Iranian destinations directly. Domain filters for advertising and adult content are available.
 - **Make it yours.** Multiple themes, accent colours, four server layouts, and Persian and English interfaces.
 - **Multiple protocols.** VLESS / Reality, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC and DNSTT. OpenVPN, WireGuard and SSH profiles can be imported and handed to a compatible external client; their engines are not bundled.
-- **Checked updates.** Android packages are checked for package identity, version and signing certificate before opening the system installer.
+- **Checked updates.** Delta packages reconstruct the exact signed APK with a full-download fallback. Android packages are checked for package identity, version and signing certificate before opening the system installer.
 
 ## Watch Nexora in action
 
@@ -92,7 +99,7 @@ Yes, with a Nexora client that supports the same transfer format. QR codes, link
 <details>
 <summary><b>Can I update an older installation?</b></summary>
 
-Build 205 uses the same signing certificate as build 203. The original 1.0.1 used another key; configurations must be exported before replacing that older installation.
+Build 206 uses the same signing certificate as builds 203–205. The original 1.0.1 used another key; configurations must be exported before replacing that older installation.
 
 </details>
 
@@ -104,7 +111,7 @@ Found a problem? [Open an issue](https://github.com/hamidkiller-u/nexora-android
 <summary><b>For developers: build, validation and third-party components</b></summary>
 
 - [Build and native component details](docs/DEVELOPMENT.md)
-- [Build 205 validation and test coverage](docs/BUILD205-VALIDATION.md)
+- [Build 206 validation and test coverage](docs/BUILD206-VALIDATION.md)
 - [Native engine notes](docs/NATIVE-CORE.md)
 - [QR Sync format and Android handoff](docs/QR-SYNC-ANDROID-fa.md)
 - [GPL-3.0 licence](LICENSE)

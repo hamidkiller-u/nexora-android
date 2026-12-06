@@ -13,7 +13,8 @@ public final class CoreRuntime {
   private static boolean initialized;
 
   public static synchronized void initialize(Context c) throws IOException {
-    if (Build.SUPPORTED_ABIS.length > 0 && Build.SUPPORTED_ABIS[0].startsWith("x86"))
+    // Go's ARM CPU feature instructions cannot run under Android's x86 ARM translator.
+    if (Build.SUPPORTED_ABIS.length == 0 || !Build.SUPPORTED_ABIS[0].startsWith("arm"))
       throw new IOException("ARM_REQUIRED");
     if (initialized) return;
     Seq.setContext(c.getApplicationContext());

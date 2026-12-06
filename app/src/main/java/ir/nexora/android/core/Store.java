@@ -36,6 +36,7 @@ public final class Store {
       pendingFeatures = root.optJSONObject("transferFeatures");
       if (pendingFeatures == null) pendingFeatures = new JSONObject();
       transferRevision = root.optString("transferRevision");
+      repairManualGroups();
       applyTransferredFeatures();
       String selected = prefs.getString("selected", "");
       for (Profile p : profiles)
@@ -44,6 +45,45 @@ public final class Store {
           break;
         }
     }
+  }
+
+  private void repairManualGroups() throws Exception {
+    List<Profile> orphan=new ArrayList<>(), fragments=new ArrayList<>();
+    Set<String> singletons=new HashSet<>();
+    Map<String,Integer> sizes=new HashMap<>();
+    for(Profile p:profiles)sizes.put(p.group,sizes.getOrDefault(p.group,0)+1);
+    for(JSONObject group:groups)
+      if(group.optString("id").startsWith("import-") && group.optString("url").isEmpty()
+          && sizes.getOrDefault(group.optString("id"),0)==1)singletons.add(group.optString("id"));
+    for(Profile p:profiles) {
+      if(p.group.equals("manual"))orphan.add(p);
+      if(singletons.contains(p.group))fragments.add(p);
+    }
+    if(orphan.size()<2 && fragments.size()<2)return;
+    String selected=prefs.getString("selected","");Profile active=null;
+    for(Profile p:profiles)if(p.id.equals(selected)||Profile.hash(p.raw).equals(selected))active=p;
+    if(orphan.size()>1) {
+      String id=ImportBatch.id(orphan);
+      if(groups.stream().noneMatch(g->id.equals(g.optString("id"))))
+        groups.add(new JSONObject().put("id",id).put("kind","configs").put("name","کانفیگ‌های ذخیره‌شده"));
+      for(Profile p:orphan)p.assignGroup(id);
+    }
+    if(fragments.size()>1) {
+      String id=ImportBatch.id(fragments);
+      groups.removeIf(g->singletons.contains(g.optString("id")));
+      if(groups.stream().noneMatch(g->id.equals(g.optString("id"))))
+        groups.add(new JSONObject().put("id",id).put("kind","configs").put("name","کانفیگ‌های واردشده"));
+      for(Profile p:fragments)p.assignGroup(id);
+    }
+    Map<String,Profile> unique=new LinkedHashMap<>();
+    for(Profile p:profiles) {
+      Profile duplicate=unique.get(p.id);
+      if(duplicate==null)unique.put(p.id,p);
+      else {duplicate.favorite|=p.favorite;if(p.pingAt>duplicate.pingAt){duplicate.latency=p.latency;duplicate.pingAt=p.pingAt;duplicate.pingStatus=p.pingStatus;}}
+    }
+    profiles.clear();profiles.addAll(unique.values());
+    // Persist before selecting the new identity, so a failed write keeps the old selection valid.
+    save(); if(active!=null)select(active);
   }
 
   public synchronized List<Profile> snapshot() {
@@ -61,13 +101,41 @@ public final class Store {
   }
 
   public synchronized void add(List<Profile> added) throws Exception {
+    if (added.size() > 1) { addBatch(added, ""); return; }
     Set<String> ids = new HashSet<>();
     for (Profile p : profiles) ids.add(p.id);
     for (Profile p : added) if (ids.add(p.id)) profiles.add(p);
     save();
   }
 
+  public synchronized int addBatch(List<Profile> added, String name) throws Exception {
+    if (added.isEmpty()) throw new IllegalArgumentException("EMPTY_CONFIGS");
+    String id = ImportBatch.id(added);
+    List<Profile> previous = new ArrayList<>(profiles);
+    List<JSONObject> previousGroups = new ArrayList<>(groups);
+    int count = 0;
+    try {
+      if (groups.stream().noneMatch(g -> id.equals(g.optString("id"))))
+        groups.add(new JSONObject().put("id", id).put("kind", "configs")
+            .put("name", name.trim().isEmpty() ? "کانفیگ‌های واردشده" : name.trim()));
+      Set<String> seen = new HashSet<>();
+      for (Profile p : profiles) seen.add(p.id);
+      for (Profile p : added) {
+        p.assignGroup(id);
+        if (seen.add(p.id)) { profiles.add(p); count++; }
+      }
+      save();
+      return count;
+    } catch (Exception e) {
+      profiles.clear(); profiles.addAll(previous);
+      groups.clear(); groups.addAll(previousGroups);
+      throw e;
+    }
+  }
+
   public synchronized void replaceGroup(JSONObject group, List<Profile> incoming) throws Exception {
+    String existingGroup=group.optString("url").isEmpty()?null:groupIdForUrl(group.optString("url"));
+    if(existingGroup!=null)group.put("id",existingGroup);
     String id = group.getString("id");
     Profile previous = selected();
     Map<String, Profile> old = new HashMap<>();
@@ -103,6 +171,11 @@ public final class Store {
     save();
   }
 
+  public synchronized String groupIdForUrl(String url) {
+    for (JSONObject group : groups) if (url.equals(group.optString("url"))) return group.optString("id");
+    return null;
+  }
+
   public synchronized JSONObject activeGroup() {
     Profile p = selected();
     if (p != null) for (JSONObject g : groups) if (g.optString("id").equals(p.group)) return g;
@@ -135,6 +208,11 @@ public final class Store {
     try {
       Set<String> seen = new HashSet<>();
       for (Profile p : profiles) seen.add(p.id);
+      List<Profile> batch = new ArrayList<>();
+      for (TransferCodec.Source source : validated.sources)
+        if (source.kind.equals("configs")) batch.addAll(source.profiles);
+      String batchId = batch.isEmpty() ? "" : ImportBatch.id(batch);
+      String batchName = validated.sources.size() == 1 ? validated.sources.get(0).name : "کانفیگ‌های واردشده";
       for (TransferCodec.Source source : validated.sources) {
         if (source.kind.equals("subscription")) {
           boolean exists = groups.stream().anyMatch(g -> source.value.equals(g.optString("url")));
@@ -149,8 +227,8 @@ public final class Store {
             added++;
           }
         } else {
-          String name = source.name.isEmpty() ? "Imported" : source.name;
-          String id = "import-" + Profile.hash(name);
+          String name = batchName.isEmpty() ? "کانفیگ‌های واردشده" : batchName;
+          String id = batchId;
           if (groups.stream().noneMatch(g -> id.equals(g.optString("id"))))
             groups.add(new JSONObject().put("id", id).put("kind", "configs").put("name", name));
           for (Profile p : source.profiles) {

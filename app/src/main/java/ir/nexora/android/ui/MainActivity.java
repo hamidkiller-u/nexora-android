@@ -38,6 +38,7 @@ public final class MainActivity extends Activity {
   private boolean favoritesOnly, pendingBest;
   private android.app.Dialog activeSheet;
   private int importCountBefore = -1;
+  private int serverLimit = 60;
 
   private LinearLayout root, body, serverList;
   private String serverQuery = "";
@@ -507,7 +508,7 @@ public final class MainActivity extends Activity {
             : phase.equals("error")
                 ? NexoraVpnService.message
                 : phase.equals("connecting")
-                    ? Language.t("در حال بررسی دسترسی واقعی به اینترنت")
+                    ? Language.t("در حال برقراری اتصال")
                     : ready
                         ? tx(
                             "تلاش دوباره خودکار؛ سرور دیگری را هم امتحان کن",
@@ -548,10 +549,6 @@ public final class MainActivity extends Activity {
       importDialog("");
       return;
     }
-    if (Build.VERSION.SDK_INT >= 33
-        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED)
-      requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 5);
     if (store.prefs.getString("connectionMode", "tun").equals("proxy")) { startVpn(); return; }
     Intent consent = VpnService.prepare(this);
     if (consent != null) startActivityForResult(consent, 10);
@@ -649,7 +646,7 @@ public final class MainActivity extends Activity {
     e.setHint(hint);
     e.setText(value);
     e.setPadding(dp(12), dp(10), dp(12), dp(10));
-    e.setBackground(shape(CARD, 12));
+    GradientDrawable field=shape(CARD,12);field.setStroke(dp(1),LINE);e.setBackground(field);
     e.setSingleLine(!multiline);
     if (multiline) {
       e.setMinLines(3);
@@ -666,7 +663,7 @@ public final class MainActivity extends Activity {
   void rawImportDialog(String initial) {
     LinearLayout box = column();
     box.setPadding(dp(20), dp(8), dp(20), dp(4));
-    EditText name = input(Language.t("نام اشتراک (اختیاری)"), "", false),
+    EditText name = input(tx("نام گروه (اختیاری)", "Group name (optional)"), "", false),
         value =
             input(Language.t("لینک اشتراک، کانفیگ یا JSON"), initial == null ? "" : initial, true);
     box.addView(name);
@@ -695,25 +692,28 @@ public final class MainActivity extends Activity {
                 .setOnClickListener(
                     v -> {
                       String raw = value.getText().toString().trim();
-                      if (raw.startsWith("https://") || raw.startsWith("http://")) {
+                      if (!raw.contains("\n") && (raw.startsWith("https://") || raw.startsWith("http://"))) {
                         if (!raw.startsWith("https://")) {
                           value.setError(Language.t("اشتراک باید HTTPS باشد"));
                           return;
                         }
                         dialog.dismiss();
                         fetch(raw, name.getText().toString(), null);
-                      } else
-                        try {
-                          java.util.List<Profile> ps = parseImports(raw);
-                          if(ps.isEmpty())throw new IllegalArgumentException();
-                          store.add(ps);
-                          dialog.dismiss();
-                          importComplete();
-                          toast(ps.size() + tx(" کانفیگ پردازش شد", " configurations processed"));
-                        } catch (Exception e) {
-                          value.setError(
-                              Language.t("کانفیگ معتبر پیدا نشد؛ لینک و پروتکل را بررسی کنید"));
-                        }
+                      } else {
+                        String groupName = name.getText().toString();
+                        dialog.getButton(-1).setEnabled(false);
+                        io.execute(() -> {
+                          try {
+                            java.util.List<Profile> ps = parseImports(raw);
+                            int count = store.addBatch(ps, groupName);
+                            ui(() -> { dialog.dismiss(); importComplete();
+                              toast(count + tx(" کانفیگ به گروه اضافه شد", " configurations added to the group")); });
+                          } catch (Exception e) {
+                            ui(() -> { dialog.getButton(-1).setEnabled(true);
+                              value.setError(tx("کانفیگ معتبر پیدا نشد؛ لینک و پروتکل را بررسی کنید", "No valid configuration found; check the links and protocols")); });
+                          }
+                        });
+                      }
                     }));
     dialog.show();
   }
@@ -723,7 +723,7 @@ public final class MainActivity extends Activity {
     io.execute(
         () -> {
           try {
-            SubscriptionClient.Result r = SubscriptionClient.fetch(url, name, id);
+            SubscriptionClient.Result r = SubscriptionClient.fetch(url, name, id == null ? store.groupIdForUrl(url) : id);
             store.replaceGroup(r.group, r.profiles);
             ui(
                 () -> {
@@ -832,13 +832,16 @@ public final class MainActivity extends Activity {
     scroll.addView(list);
     body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     Runnable fill = () -> { serverQuery = search.getText().toString(); fillServers(list, serverQuery); };
+    serverLimit = 60;
     fill.run();
     search.addTextChangedListener(
         new android.text.TextWatcher() {
           public void beforeTextChanged(CharSequence s, int st, int count, int after) {}
 
           public void onTextChanged(CharSequence s, int start, int before, int count) {
-            fill.run();
+            serverLimit = 60;
+            handler.removeCallbacks(fill);
+            handler.postDelayed(fill, 180);
           }
 
           public void afterTextChanged(android.text.Editable e) {}
@@ -861,6 +864,7 @@ public final class MainActivity extends Activity {
               .toLowerCase(Locale.ROOT)
               .contains(query.toLowerCase(Locale.ROOT))) continue;
       matches++;
+      if (matches > serverLimit) continue;
       LinearLayout card = card();
       boolean chosen = selected != null && selected.id.equals(p.id);
       card.setPadding(dp(12), dp(layout.equals("compact") ? 6 : 14), dp(12), dp(layout.equals("compact") ? 6 : 14));
@@ -903,7 +907,11 @@ public final class MainActivity extends Activity {
         gridRow.addView(card, cell);
       } else { list.addView(card); gap(list, 9); }
     }
-    if(layout.equals("grid") && matches%2==1 && gridRow!=null) gridRow.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+    if (matches > serverLimit) {
+      final int total = matches;
+      list.addView(actionButton(tx("نمایش بیشتر", "Show more") + " (" + Math.min(serverLimit, total) + "/" + total + ")", () -> { serverLimit += 60; fillServers(list, query); }));
+    }
+    if(layout.equals("grid") && Math.min(matches,serverLimit)%2==1 && gridRow!=null) gridRow.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
     if (matches == 0) {
       TextView empty =
           text(
@@ -1132,10 +1140,16 @@ public final class MainActivity extends Activity {
     dialog.setOnCancelListener(d -> QuickPing.cancelled = true);
     dialog.show();
     io.execute(() -> {
-      try { QuickPing.test(profiles, (done,total,p) -> ui(() -> {
-        dialog.setMessage(done + " / " + total + " · " + displayName(p));
-        if (page.equals("servers") && serverList != null) fillServers(serverList, serverQuery);
-      })); } catch (Exception error) { ui(() -> toast(tx("تست پینگ متوقف شد", "Ping test stopped"))); }
+      long[] lastPaint={0};
+      try { QuickPing.test(profiles, (done,total,p) -> {
+        long now=SystemClock.elapsedRealtime();
+        if(done!=total && now-lastPaint[0]<300)return;
+        lastPaint[0]=now;
+        ui(() -> {
+          dialog.setMessage(done + " / " + total + " · " + displayName(p));
+          if (page.equals("servers") && serverList != null) fillServers(serverList, serverQuery);
+        });
+      }); } catch (Exception error) { ui(() -> toast(tx("تست پینگ متوقف شد", "Ping test stopped"))); }
       finally { try {store.save();} catch(Exception ignored){} ui(() -> { dialog.dismiss(); if (page.equals("home")) render(); }); }
     });
   }
@@ -1454,7 +1468,7 @@ public final class MainActivity extends Activity {
   }
 
   void addImportChoice(LinearLayout box, String icon, String title, String sub, Runnable action) {
-    LinearLayout c = card(), r = row();
+    LinearLayout c = settingsCard(), r = row();
     r.addView(new IconView(this, icon, GOLD), new LinearLayout.LayoutParams(dp(40), dp(42)));
     LinearLayout info = column();
     TextView name = text(title, 15, INK, true), detail = text(sub, 11, MUTED, false);
@@ -1653,13 +1667,13 @@ public final class MainActivity extends Activity {
     body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     if (settingsCategory.isEmpty()) {
       section(list, tx("اتصال و شبکه", "Connection & network"));
-      setting(list, tx("حالت اتصال و کیفیت", "Connection mode & quality"), tx("TUN / VPN یا پروکسی محلی؛ تست اتصال", "TUN / VPN or local proxy; connection tests"), () -> openSettings("connection"));
+      setting(list, tx("حالت اتصال", "Connection mode"), tx("TUN / VPN یا پروکسی محلی", "TUN / VPN or local proxy"), () -> openSettings("connection"));
       setting(list, tx("مسیریابی و DNS", "Routing & DNS"), tx("برنامه‌ها، دامنه‌ها و فیلترها", "Apps, domains and filters"), () -> openSettings("routing"));
       setting(list, tx("اشتراک‌ها و فایل‌ها", "Subscriptions & files"), tx("مدیریت و تازه‌سازی اشتراک‌ها", "Manage and refresh subscriptions"), () -> openSettings("subscriptions"));
       section(list, tx("برنامه", "Application"));
       setting(list, tx("ظاهر", "Appearance"), tx("تم، رنگ و چیدمان سرورها", "Theme, accent and server layout"), () -> openSettings("appearance"));
       setting(list, tx("عمومی و زبان", "General & language"), tx("زبان و رفتار برنامه", "Language and app behavior"), () -> openSettings("general"));
-      setting(list, tx("پس‌زمینه و اعلان", "Background & notification"), tx("باتری و اعلان ماندگار اتصال", "Battery and ongoing connection notification"), () -> openSettings("background"));
+      setting(list, tx("پس‌زمینه و ویجت", "Background & widget"), tx("باتری و کنترل اتصال از صفحه اصلی", "Battery and home-screen connection controls"), () -> openSettings("background"));
       setting(list, tx("به‌روزرسانی", "Updates"), BuildConfig.VERSION_NAME, () -> openSettings("updates"));
       return;
     }
@@ -1739,20 +1753,6 @@ public final class MainActivity extends Activity {
                     }));
         setting(
             list,
-            tx("تست فهرست سرورها", "Test server list"),
-            tx(
-                "سه پاسخ HTTPS؛ میانۀ تأخیر، نوسان و خطای درخواست",
-                "Three HTTPS requests: median latency, variation and failed requests"),
-            () -> runQuality(false, store.prefs.getBoolean("speedFirst", false)));
-        setting(
-            list,
-            tx("تست کیفیت اتصال فعلی", "Current connection quality test"),
-            tx(
-                "هنگام اتصال؛ تأخیر واقعی و دانلود حدود ۱ مگابایت",
-                "While connected: real response time and about 1 MB download"),
-            this::testCurrent);
-        setting(
-            list,
             tx("بهترین سرور و اتصال", "Find best server & connect"),
             tx(
                 "انتخاب تأییدشده؛ تلاش با حداکثر سه گزینه",
@@ -1822,8 +1822,7 @@ public final class MainActivity extends Activity {
                     store.prefs.getString("dns", "1.1.1.1"),
                     false,
                     value -> {
-                      if (!value.matches("[0-9a-fA-F:.]+")) throw new IllegalArgumentException();
-                      store.prefs.edit().putString("dns", value).apply();
+                      store.prefs.edit().putString("dns", ConnectionSettings.dns(value)).apply();
                       render();
                     }));
         setting(
@@ -1887,18 +1886,12 @@ public final class MainActivity extends Activity {
                 "برای حفظ اتصال هنگام خاموش‌بودن صفحه",
                 "Keep the connection active while the screen is off"),
             this::batterySettings);
-        setting(
-            list,
-            tx("اعلان‌های اتصال", "Connection notifications"),
-            tx("نمایش وضعیت و دکمه قطع/اتصال", "Status and connect/disconnect action"),
-            this::notificationSettings);
-        toggle(
-            list,
-            tx("اعلان تغییر وضعیت", "Connection status alerts"),
-            tx(
-                "اعلان هنگام اتصال، قطع و خطا؛ تابع تنظیمات اندروید",
-                "Connection and error alerts; subject to Android settings"),
-            "statusAlerts");
+        setting(list, tx("ویجت اتصال", "Connection widget"),
+            tx("ویجت Nexora را از صفحه اصلی اضافه کنید؛ اتصال، قطع و خطا را نشان می‌دهد", "Add the Nexora home-screen widget for connection controls and status"),
+            () -> { if (Build.VERSION.SDK_INT >= 26) {
+              android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(this);
+              manager.requestPinAppWidget(new ComponentName(this, ir.nexora.android.vpn.ConnectionWidget.class), null, null);
+            } else toast(tx("ویجت را از صفحه اصلی گوشی اضافه کن", "Add the widget from your home screen")); });
         break;
       case "ports":
         section(list, tx("پروکسی محلی", "Local proxy"));
@@ -1922,8 +1915,6 @@ public final class MainActivity extends Activity {
         break;
       case "updates":
         section(list, tx(Language.t("به‌روزرسانی"), "Updates"));
-        TextView source=text(tx("منبع بررسی: nexora.hamidgogoli.ir/android-update.json", "Update source: nexora.hamidgogoli.ir/android-update.json"),14,MUTED,false);
-        right(source);list.addView(source);gap(list,12);
         if(pendingApk!=null && pendingApk.isFile()) setting(list,tx("نصب به‌روزرسانی دریافت‌شده", "Install downloaded update"),tx("با تأیید نصب‌کننده اندروید", "Confirm with the Android installer"),this::installUpdate);
         setting(
             list,
@@ -2353,7 +2344,7 @@ public final class MainActivity extends Activity {
   void showUpdate() {
     if (updatePolicy == null) return;
     new AlertDialog.Builder(this)
-        .setTitle(tx("به‌روزرسانی Nexora", "Nexora update"))
+        .setTitle(tx("نسخه جدید در دسترس است", "New version available"))
         .setMessage(tx(updatePolicy.notesFa, updatePolicy.notesEn))
         .setCancelable(!updateRequired())
         .setPositiveButton(
@@ -2407,7 +2398,7 @@ public final class MainActivity extends Activity {
     Switch sw = new Switch(this);
     sw.setChecked(
         store.prefs.getBoolean(
-            key, key.equals("animations") || key.equals("borders") || key.equals("statusAlerts") || key.equals("translateNames") || key.equals("autoSubscriptions")));
+            key, key.equals("animations") || key.equals("borders") || key.equals("translateNames") || key.equals("autoSubscriptions")));
     sw.setMinWidth(dp(60));
     sw.setThumbTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{GOLD, MUTED}));
     sw.setTrackTintList(new android.content.res.ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{palette.tint(.5f), LINE}));

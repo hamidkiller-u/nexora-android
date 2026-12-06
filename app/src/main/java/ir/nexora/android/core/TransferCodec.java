@@ -55,12 +55,23 @@ public final class TransferCodec {
 
   public static List<Profile> strictProfiles(String value) throws Exception {
     String t = value.trim();
+    if (t.isEmpty()) throw new IOException("EMPTY_CONFIGS");
     List<Profile> profiles = new ArrayList<>();
     if (t.startsWith("{") || t.contains("[Interface]") || t.matches("(?s).*\\bremote\\s+.*")) {
       profiles.add(ExternalProfiles.parseOrV2Ray(value));
       return profiles;
     }
-    for (String line : value.split("\\r?\\n")) {
+    if (t.startsWith("[")) {
+      JSONArray array=new JSONArray(t);
+      for(int i=0;i<array.length();i++) {
+        Object item=array.get(i);
+        profiles.add(ExternalProfiles.parseOrV2Ray(item instanceof String?(String)item:array.getJSONObject(i).toString()));
+      }
+      if(profiles.isEmpty())throw new IOException("EMPTY_CONFIGS");
+      return profiles;
+    }
+    if (!t.contains("://")) return strictProfiles(LinkParser.unbase64(t));
+    for (String line : value.split("[\\r\\n]+|\\s+(?=(?i:vless|vmess|trojan|ss|ssh|hy2|hysteria2|tuic|dnstt)://)")) {
       if (line.trim().isEmpty()) continue;
       profiles.add(ExternalProfiles.parseOrV2Ray(line));
     }

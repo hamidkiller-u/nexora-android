@@ -14,7 +14,32 @@ public final class ApkUpdate {
     File dir=new File(context.getCacheDir(),"exports"); dir.mkdirs();
     File temp=new File(dir,"update.part"), apk=new File(dir,"Nexora-update.apk");
     temp.delete(); apk.delete();
-    URL url=new URL(policy.url);
+    File patch=new File(dir,"update.nxd");
+    try {
+      UpdatePolicy.Delta delta=policy.deltaFor(ir.nexora.android.BuildConfig.VERSION_CODE);
+      if(delta!=null) {
+        try {
+          receive(delta.url,patch,progress);
+          if(!DeltaPatch.sha256(patch).equals(delta.sha256))throw new IOException("PATCH_HASH");
+          DeltaPatch.apply(new File(context.getApplicationInfo().sourceDir),patch,temp);
+          verify(context,temp,policy.latest);
+          if(!policy.sha256.isEmpty() && !DeltaPatch.sha256(temp).equals(policy.sha256))throw new IOException("APK_HASH");
+          if(!temp.renameTo(apk))throw new IOException("CACHE_WRITE");
+          return apk;
+        } catch(Exception failedPatch) {
+          temp.delete();
+          if(Thread.currentThread().isInterrupted() || failedPatch instanceof InterruptedIOException)throw failedPatch;
+        } finally { patch.delete(); }
+      }
+      receive(policy.url,temp,progress);
+      if(!policy.sha256.isEmpty() && !DeltaPatch.sha256(temp).equals(policy.sha256))throw new IOException("APK_HASH");
+      verify(context,temp,policy.latest);
+      if(!temp.renameTo(apk))throw new IOException("CACHE_WRITE");
+      return apk;
+    } finally { temp.delete(); patch.delete(); }
+  }
+  private static void receive(String address,File destination,Progress progress) throws Exception {
+    URL url=new URL(UpdatePolicy.trustedUrl(address));
     HttpURLConnection connection=null;
     try {
       for(int redirects=0;redirects<6;redirects++) {
@@ -32,7 +57,7 @@ public final class ApkUpdate {
       if(connection==null || connection.getResponseCode()!=200)throw new IOException("REDIRECT_LIMIT");
       long length=connection.getContentLengthLong(),count=0,last=0;
       if(length>250L*1024*1024)throw new IOException("TOO_LARGE");
-      try(InputStream in=connection.getInputStream();OutputStream out=new FileOutputStream(temp)) {
+      try(InputStream in=connection.getInputStream();OutputStream out=new FileOutputStream(destination)) {
         byte[] buffer=new byte[32768];int n;
         while((n=in.read(buffer))!=-1){
           if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
@@ -41,10 +66,7 @@ public final class ApkUpdate {
         }
       }
       if(length>=0 && count!=length)throw new IOException("TRUNCATED");
-      verify(context,temp,policy.latest);
-      if(!temp.renameTo(apk))throw new IOException("CACHE_WRITE");
-      return apk;
-    } finally {if(connection!=null)connection.disconnect();temp.delete();}
+    } finally {if(connection!=null)connection.disconnect();}
   }
   @SuppressWarnings("deprecation")
   public static void verify(Context context,File apk,int expectedVersion)throws Exception {

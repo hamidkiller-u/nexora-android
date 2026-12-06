@@ -28,9 +28,11 @@ public final class QualityTester {
       Store store = Store.get(context);
       Profile best = null;
       double bestScore = Double.MAX_VALUE;
+      RESULTS.clear();
       int done = 0;
-      for (Profile p : profiles) {
-        if (speed && done >= 3) break;
+      List<Profile> candidates=new ArrayList<>(profiles);
+      candidates.sort(Comparator.comparingInt((Profile p)->p.latency>0?p.latency:Integer.MAX_VALUE));
+      for (Profile p : candidates) {
         if (cancelled || Thread.currentThread().isInterrupted()) break;
         if (p.external()) {
           progress.changed(++done, profiles.size(), p);
@@ -77,7 +79,7 @@ public final class QualityTester {
     for (int i = 0; i < 3 && !cancelled; i++) {
       long start = System.nanoTime();
       try { samples.add(ConnectivityProbe.verify(proxy)); }
-      catch (IOException ignored) { }
+      catch (IOException ignored) { if (samples.isEmpty()) break; }
 
     }
     Quality q = Quality.samples(samples, 3);

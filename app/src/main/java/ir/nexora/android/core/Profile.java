@@ -35,7 +35,8 @@ public final class Profile {
       byte[] hash =
           MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
       StringBuilder s = new StringBuilder();
-      for (byte b : hash) s.append(String.format("%02x", b));
+      final char[] hex="0123456789abcdef".toCharArray();
+      for (byte b : hash) s.append(hex[(b&255)>>>4]).append(hex[b&15]);
       return s.toString();
     } catch (Exception e) {
       throw new IllegalStateException(e);

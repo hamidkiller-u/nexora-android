@@ -6,19 +6,41 @@ import java.util.regex.*;
 /** Presentation only: original names, links and exports remain untouched. */
 public final class CountryNames {
   private static final Locale FA = Locale.forLanguageTag("fa");
+  private static final Map<String,String> NAMES = new HashMap<>();
+  private static final Map<String,String> CACHE = Collections.synchronizedMap(
+      new LinkedHashMap<String,String>(256,.75f,true) {
+        protected boolean removeEldestEntry(Map.Entry<String,String> entry) { return size()>4096; }
+      });
+  private static final Pattern NAME_PATTERN, CODE_PATTERN;
+  static {
+    List<String> names = new ArrayList<>();
+    for (String code : Locale.getISOCountries()) {
+      Locale locale = new Locale("", code);
+      for (Locale language : new Locale[]{Locale.ENGLISH, FA})
+        NAMES.put(locale.getDisplayCountry(language).toLowerCase(Locale.ROOT), code);
+    }
+    String[][] aliases = {{"UK","GB"},{"USA","US"},{"UAE","AE"},{"Russia","RU"},
+        {"Turkey","TR"},{"Türkiye","TR"},{"South Korea","KR"},{"London","GB"},
+        {"Frankfurt","DE"},{"Berlin","DE"},{"Amsterdam","NL"},{"Paris","FR"},
+        {"Helsinki","FI"},{"Istanbul","TR"},{"Dubai","AE"},{"Singapore","SG"},
+        {"New York","US"},{"Los Angeles","US"},{"Toronto","CA"},{"Tokyo","JP"}};
+    for (String[] alias : aliases) NAMES.put(alias[0].toLowerCase(Locale.ROOT),alias[1]);
+    names.addAll(NAMES.keySet()); names.sort(Comparator.comparingInt(String::length).reversed());
+    List<String> escaped = new ArrayList<>(); for (String name : names) escaped.add(Pattern.quote(name));
+    NAME_PATTERN = Pattern.compile("(?<![\\p{L}])("+String.join("|",escaped)+")(?![\\p{L}])",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+    CODE_PATTERN = Pattern.compile("(?<![a-zA-Z])("+String.join("|",Locale.getISOCountries())+")(?![a-zA-Z])",Pattern.CASE_INSENSITIVE);
+  }
   public static String country(String name) {
-    int[] points = name.codePoints().toArray();
-    for (int i=0;i+1<points.length;i++)
-      if (points[i]>=0x1F1E6 && points[i]<=0x1F1FF && points[i+1]>=0x1F1E6 && points[i+1]<=0x1F1FF)
-        return ""+(char)('A'+points[i]-0x1F1E6)+(char)('A'+points[i+1]-0x1F1E6);
-    if (Pattern.compile("(?i)(?<![a-z])UK(?![a-z])").matcher(name).find()) return "GB";
-    for (String code : Locale.getISOCountries())
-      if (Pattern.compile("(?i)(?<![a-z])"+code+"(?![a-z])").matcher(name).find()) return code;
-    for (String code : Locale.getISOCountries())
-      if (Pattern.compile("(?i)(?<![a-z])"+Pattern.quote(new Locale("",code).getDisplayCountry(Locale.ENGLISH))+"(?![a-z])").matcher(name).find()) return code;
-    for (String code : Locale.getISOCountries())
-      if (Pattern.compile("(?<![\\p{L}])"+Pattern.quote(new Locale("",code).getDisplayCountry(FA))+"(?![\\p{L}])").matcher(name).find()) return code;
-    return "";
+    String cached=CACHE.get(name); if(cached!=null)return cached;
+    String result="";
+    int[] points=name.codePoints().toArray();
+    for(int i=0;i+1<points.length;i++)
+      if(points[i]>=0x1F1E6 && points[i]<=0x1F1FF && points[i+1]>=0x1F1E6 && points[i+1]<=0x1F1FF) {
+        result=""+(char)('A'+points[i]-0x1F1E6)+(char)('A'+points[i+1]-0x1F1E6); break;
+      }
+    if(result.isEmpty()) { Matcher match=NAME_PATTERN.matcher(name); if(match.find())result=NAMES.get(match.group().toLowerCase(Locale.ROOT)); }
+    if(result.isEmpty()) { Matcher match=CODE_PATTERN.matcher(name); if(match.find())result=match.group().toUpperCase(Locale.ROOT); }
+    CACHE.put(name,result); return result;
   }
   public static String title(String name) {
     String code=country(name);
@@ -28,6 +50,10 @@ public final class CountryNames {
       clean=clean.replace(locale.getDisplayCountry(FA), "");
       clean=clean.replaceAll("(?i)(?<![a-z])"+Pattern.quote(locale.getDisplayCountry(Locale.ENGLISH))+"(?![a-z])", "");
       clean=clean.replaceAll("(?i)(?<![a-z])"+code+"(?![a-z])", "");
+      Matcher alias=NAME_PATTERN.matcher(clean);
+      StringBuffer stripped=new StringBuffer();
+      while(alias.find()) alias.appendReplacement(stripped,code.equals(NAMES.get(alias.group().toLowerCase(Locale.ROOT)))?"":Matcher.quoteReplacement(alias.group()));
+      alias.appendTail(stripped);clean=stripped.toString();
     }
     clean=clean.replaceAll("^[\\s·•|:—-]+|[\\s·•|:—-]+$", "").replaceAll("\\s+", " ").trim();
     return clean.isEmpty() ? "Server" : clean;
@@ -52,7 +78,7 @@ public final class CountryNames {
     if (!translate || english) return result;
     String[][] words = {{"server", "سرور"}, {"premium", "ویژه"}, {"free", "رایگان"},
         {"direct", "مستقیم"}, {"automatic", "خودکار"}, {"auto", "خودکار"},
-        {"backup", "پشتیبان"}, {"gaming", "بازی"}, {"fast", "سریع"}, {"test", "تست"}};
+        {"backup", "پشتیبان"}, {"unlimited", "نامحدود"}, {"stable", "پایدار"}, {"recommended", "پیشنهادی"}, {"mobile", "موبایل"}, {"private", "خصوصی"}, {"public", "عمومی"}, {"secure", "امن"}, {"speed", "سرعت"}, {"gaming", "بازی"}, {"fast", "سریع"}, {"test", "تست"}};
     for (String[] word : words)
       result = result.replaceAll("(?i)(?<![\\p{L}])" + word[0] + "(?![\\p{L}])", word[1]);
     return result;

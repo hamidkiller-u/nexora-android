@@ -192,11 +192,10 @@ public final class TransferActivity extends Activity {
           if (!url.isEmpty())
             options.add(new TransferCodec.Source("subscription", g.optString("name"), url));
           else {
-            StringBuilder values = new StringBuilder();
+            JSONArray values = new JSONArray();
             for (Profile p : store.profiles)
               if (p.group.equals(g.optString("id"))) {
-                if (values.length() > 0) values.append('\n');
-                values.append(p.raw);
+                values.put(p.raw);
               }
             if (values.length() > 0)
               options.add(
@@ -495,7 +494,9 @@ public final class TransferActivity extends Activity {
                 () -> {
                   LinearLayout box = column();
                   box.setPadding(dp(22), dp(8), dp(22), dp(8));
-                  box.addView(label(summary.toString(), 14, palette.ink));
+                  ScrollView preview=new ScrollView(this);
+                  preview.addView(label(summary.toString(),14,palette.ink));
+                  box.addView(preview,new LinearLayout.LayoutParams(-1,dp(180)));
                   CheckBox settings = new CheckBox(this);
                   settings.setText(
                       tr(
@@ -520,23 +521,19 @@ public final class TransferActivity extends Activity {
                       .setPositiveButton(
                           tr("تأیید و افزودن", "Confirm & add"),
                           (d, w) -> {
-                            try {
-                              if (!receiveText.getText().toString().equals(snapshot))
-                                throw new IOException("INPUT_CHANGED");
-                              int count = store.importTransfer(envelope, settings.isChecked());
-                              setResult(RESULT_OK);
-                              finish();
-                              message(
-                                  count
-                                      + tr(
-                                          " مورد اضافه شد؛ برای تازه‌سازی ساب به اشتراک‌ها برو",
-                                          " items added; refresh subscriptions when online"));
-                            } catch (Exception error) {
-                              message(
-                                  tr(
-                                      "ورود انجام نشد؛ بسته یا متن را دوباره بررسی کن",
-                                      "Import failed; review the package and try again"));
+                            if (!receiveText.getText().toString().equals(snapshot)) {
+                              message(tr("متن تغییر کرده؛ دوباره پیش‌نمایش بگیر", "Input changed; preview it again"));return;
                             }
+                            boolean apply=settings.isChecked();
+                            io.execute(() -> {
+                              try {
+                                int count=store.importTransfer(envelope,apply);
+                                runOnUiThread(() -> { setResult(RESULT_OK);finish();
+                                  message(count+tr(" مورد به گروه اضافه شد", " items added to the group")); });
+                              } catch(Exception error) {
+                                runOnUiThread(() -> message(tr("ورود انجام نشد؛ بسته یا متن را دوباره بررسی کن", "Import failed; review the package and try again")));
+                              }
+                            });
                           })
                       .setNegativeButton(tr("انصراف", "Cancel"), null)
                       .show();
