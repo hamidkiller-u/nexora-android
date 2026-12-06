@@ -14,7 +14,7 @@ const translations = {
       "Manage your connections with Nexora. On your phone today, and soon on your desktop. Add your configuration, choose a server, and connect with one tap.",
     downloadAndroid: "Download for Android",
     windowsHero: "Windows · Coming soon",
-    githubDownload: "Get it on GitHub (sign-in required)",
+    githubDownload: "Download Android from GitHub ↗",
     releaseNote: "Preview 2.1 · Android 7+ · ARM",
     heroProof:
       "Your servers. Your choice.\nOne simple home for every connection.",

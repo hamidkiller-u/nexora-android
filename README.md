@@ -8,115 +8,97 @@
 
 Your configurations. Your servers. Your connection.
 
-[![Android](https://img.shields.io/badge/Android-7%2B-3DDC84?style=flat-square)](https://nexora.hamidgogoli.ir/#android-download)
-[![Release](https://img.shields.io/badge/Release-2.4.2-d7a94d?style=flat-square)](https://github.com/hamidkiller-u/nexora-android/releases/latest)
+[![Android](https://img.shields.io/badge/Android-7%2B-3DDC84?style=flat-square)](https://hamidgogoli.ir/#android-download)
+[![Release](https://img.shields.io/github/v/release/hamidkiller-u/nexora-android?style=flat-square&color=25bcd1)](https://github.com/hamidkiller-u/nexora-android/releases/latest)
 [![Build](https://github.com/hamidkiller-u/nexora-android/actions/workflows/android.yml/badge.svg)](https://github.com/hamidkiller-u/nexora-android/actions/workflows/android.yml)
 
-[**Download**](#download) · [**Features**](#features) · [**Watch the teaser**](https://nexora.hamidgogoli.ir/?lang=en#teaser) · [**Website**](https://nexora.hamidgogoli.ir/?lang=en)
+[**Download**](#download) · [**Features**](#features) · [**Watch the teaser**](https://hamidgogoli.ir/#teaser) · [**Website**](https://hamidgogoli.ir/?lang=en)
 
 </div>
 
-Nexora brings configurations, subscriptions and connections together on Android. Choose a server, make the interface yours, and connect through **whole-device TUN / VPN** or **VPN with local SOCKS5 / HTTP proxy ports**. Available in **English and Persian**, for **ARM64 and ARMv7 phones**.
+Nexora brings configurations, subscriptions and connections together on Android. Choose a server, make the interface yours, and connect through VPN. Available in **English and Persian**, for **ARM64 and ARMv7 Android phones**.
 
 <div align="center">
-<img src="docs/assets/android-interface.jpg" alt="Actual Nexora Android home, server list and theme screens with sample profiles" width="900" />
+<img src="docs/assets/android-interface.jpg" alt="Nexora Android home, server list and themes with sample configurations" width="900" />
 </div>
 
 ## Download
 
-**Version 2.4.2 · Build 208 · Android 7 or newer**
+**Android version 2.4.2 · Android 7 or newer · Complete app**
 
-| Your Android device | Package |
+| Your Android phone | App |
 | :--- | :--- |
-| **ARM64 or ARMv7** | [**Download Android APK**](https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.4.2.apk) |
+| **ARM64 or ARMv7** | [**Download Android APK from GitHub**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.4.2-build208/Nexora-Android-2.4.2.apk) |
 
-The same APK includes both supported ARM architectures. Open the file and confirm installation with Android's package installer.
+One APK includes both supported ARM architectures. This is the complete application; no separate update files are needed for manual installation. Download the APK and install it on your phone. You can also check for updates inside Nexora.
 
-[All releases](https://github.com/hamidkiller-u/nexora-android/releases) · [Download from the website](https://nexora.hamidgogoli.ir/?lang=en#android-download)
-
-## New in 2.4.2 / build208
-
-- Recycled native server lists and background filtering; selection stays in the list.
-- Right-side flags and translated country names preserve provider text and symbols.
-- Complete structured draft editing without disconnecting. Saved changes apply on next connection.
-- Both modes capture device traffic through Android VPN; proxy mode also advertises HTTP proxy.
-- Small exact signed-APK deltas from206 and207. System self-update support requests unattended installation where Android permits it; scan/confirmation and background-launch restrictions still apply.
+[Latest release](https://github.com/hamidkiller-u/nexora-android/releases/latest) · [Download from the website](https://hamidgogoli.ir/?lang=en#android-download)
 
 ## Features
 
-- **Configurations in one place.** Import subscription URLs, individual links and supported Xray JSON configurations. Choose a server list, search, rename and keep favourites close. Subscriptions refresh automatically.
-- **QR, link or file transfer.** Move selected configurations or subscriptions between compatible Nexora clients. Preview incoming items before adding them; no shared network or cloud account is needed.
-- **Choose by ping.** Keep the last measured ping, see servers ordered by latency, and tap a server's ping chip to test it individually. Country names and common plan labels translate directly in each title; the original title is available with translation off.
-- **Your connection mode.** Both TUN and proxy modes capture device traffic through Android VPN. Proxy mode also advertises HTTP proxy and provides local proxy ports.
-- **Decide what goes where.** Exclude selected apps or domains from the VPN, choose DNS settings, and optionally route Iranian destinations directly. Domain filters for advertising and adult content are available.
-- **Make it yours.** Multiple themes, accent colours, four server layouts, and Persian and English interfaces.
-- **Multiple protocols.** VLESS / Reality, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC and DNSTT. OpenVPN, WireGuard and SSH profiles can be imported and handed to a compatible external client; their engines are not bundled.
-- **Checked updates.** Delta packages reconstruct the exact signed APK with a full-download fallback. Android packages are checked for package identity, version and signing certificate before submitting to Android’s package installer.
+- **Your configurations in one place.** Import configuration links and subscription URLs, organise server lists, search, rename and save favourites.
+- **Choose by ping.** Run batch ping tests, view the results and try reachable servers in latency order.
+- **Edit comfortably.** Change server address, port, credentials and connection options in a complete form. Save while connected; changes apply on the next connection.
+- **A fast server list.** Recycled cards keep large lists responsive. Selecting a server keeps you in the list.
+- **Clear server names.** Country flags sit beside translated titles while provider names and numbers are preserved.
+- **Your connection mode.** Both TUN and proxy modes capture device traffic through Android VPN. Proxy mode also provides local HTTP and SOCKS ports.
+- **QR, link or file transfer.** Move selected configurations or subscriptions between compatible Nexora clients. Preview incoming items before adding them.
+- **Make it yours.** Multiple themes, colours, server layouts, and Persian and English interfaces.
+- **Updates inside the app.** Compatible installations receive a small verified changes package. Android may still ask you to confirm installation or scan the app.
 
 ## Watch Nexora in action
 
-[![Watch the 30-second Nexora Android teaser](docs/assets/android-teaser-poster.jpg)](https://nexora.hamidgogoli.ir/?lang=en#teaser)
+[![Watch Nexora Android](docs/assets/android-teaser-poster.jpg)](https://hamidgogoli.ir/#teaser)
 
-**[Watch on the website →](https://nexora.hamidgogoli.ir/?lang=en#teaser)**
+**[Watch on the website →](https://hamidgogoli.ir/#teaser)**
 
 ## Get started
 
-1. Download the APK and confirm installation on your Android phone.
+1. Download the Android APK and install it on your phone.
 2. Import a valid configuration or subscription link from your provider.
-3. Select a server, press **Connect**, and approve Android's VPN request in either connection mode.
-
-To transfer configurations, open **QR Sync**, select the items, then create a QR code, copy a link or save a file. Receive them with a compatible Nexora client and confirm the import.
+3. Select a server, press **Connect** and approve Android's VPN request.
 
 ## A few quick answers
 
 <details>
+<summary><b>Is this the complete Android app?</b></summary>
+
+Yes. The APK is the complete app for ARM64 and ARMv7 phones running Android 7 or newer. You do not need to download JSON, text or changes files separately.
+
+</details>
+
+<details>
 <summary><b>Does Nexora include a VPN subscription?</b></summary>
 
-Nexora is a client. Bring a valid configuration or subscription from your provider. Availability depends on that provider and your network.
+Nexora is a client. Bring a valid configuration or subscription from your provider. Server availability depends on that provider and your network.
 
 </details>
 
 <details>
-<summary><b>What is the difference between TUN and proxy mode?</b></summary>
+<summary><b>Can I update inside Nexora?</b></summary>
 
-TUN uses Android's VPN interface for device traffic, subject to your routing rules. Local proxy mode only serves apps explicitly configured to use the SOCKS5 or HTTP proxy.
-
-</details>
-
-<details>
-<summary><b>What does the ping number measure?</b></summary>
-
-Quick ping measures TCP endpoint latency without reconnecting your VPN. It is separate from HTTPS quality tests through the connection. UDP-only profiles are not assigned a fabricated TCP latency.
+Yes. Open Settings and check for updates. Compatible versions receive a small changes package. Android controls the installation and may request confirmation or a Play Protect scan.
 
 </details>
 
 <details>
-<summary><b>Can I transfer configurations between devices?</b></summary>
+<summary><b>Which protocols are supported?</b></summary>
 
-Yes, with a Nexora client that supports the same transfer format. QR codes, links and files carry selected configurations or subscriptions; this is a transfer, not continuous cloud synchronisation.
-
-</details>
-
-<details>
-<summary><b>Can I update an older installation?</b></summary>
-
-Build 208 uses the same signing certificate as builds 203–205. The original 1.0.1 used another key; configurations must be exported before replacing that older installation.
+VLESS / Reality, VMess, Trojan, Shadowsocks, Hysteria 2, TUIC and DNSTT are included. OpenVPN, WireGuard and SSH profiles can be imported and opened with a compatible external client; their engines are not bundled.
 
 </details>
 
 ## Feedback
 
-Found a problem? [Open an issue](https://github.com/hamidkiller-u/nexora-android/issues/new) with your Android version, Nexora version and steps to reproduce it.
+Found a problem? [Open an issue](https://github.com/hamidkiller-u/nexora-android/issues/new) with your Android version, Nexora version and steps to reproduce it. Remove private configuration links before posting.
 
 <details>
-<summary><b>For developers: build, validation and third-party components</b></summary>
+<summary><b>For developers: source, builds and third-party components</b></summary>
 
-- [Build and native component details](docs/DEVELOPMENT.md)
-- [Build 208 validation and test coverage](docs/BUILD208-VALIDATION.md)
-- [Native engine notes](docs/NATIVE-CORE.md)
-- [QR Sync format and Android handoff](docs/QR-SYNC-ANDROID-fa.md)
-- [GPL-3.0 licence](LICENSE)
+- [Build and validation notes](docs/BUILD208-VALIDATION.md)
+- [Source archive](https://hamidgogoli.ir/downloads/Nexora-2.4.2-build208-source.zip)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-The x86 emulator checks cover UI and application logic; the ARM native VPN path needs separate device validation. Application sources and bundled native components have the provenance documented above. Third-party components retain their original licences.
+The release download list contains the APK. Internal update metadata and changes packages are hosted separately for the app.
 
 </details>
