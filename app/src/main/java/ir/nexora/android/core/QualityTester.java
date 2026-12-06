@@ -53,7 +53,11 @@ public final class QualityTester {
         }
         if (cancelled) break;
         RESULTS.put(p.id, q);
-        p.latency = q.latency;
+        if (q.latency > 0) {
+          p.latency = q.latency;
+          p.pingStatus = q.latency;
+          p.pingAt = System.currentTimeMillis();
+        }
         double score = q.score(speed);
         if (score < bestScore) {
           bestScore = score;

@@ -24,7 +24,7 @@ public final class BrandView extends View {
     super.onDraw(c);
     float x = getWidth() / 2f, y = getHeight() / 2f, r = Math.min(x, y) * .80f;
     long now = android.os.SystemClock.uptimeMillis();
-    float wave = motion ? (float) ((Math.sin(now / 850.0) + 1) / 2) : .35f;
+    float wave = motion && busy ? (float) ((Math.sin(now / 850.0) + 1) / 2) : .35f;
     int color = connected ? 0xff83d3a0 : accent;
     if (power) {
       paint.setStyle(Paint.Style.FILL);
@@ -53,8 +53,8 @@ public final class BrandView extends View {
       if (connected) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(2);
-        paint.setColor((Math.round((1 - wave) * 80) << 24) | (color & 0xffffff));
-        c.drawCircle(x, y, r * (1.03f + wave * .17f), paint);
+        paint.setColor(0x4053D3A0);
+        c.drawCircle(x, y, r * 1.1f, paint);
       }
     }
     paint.setStyle(Paint.Style.FILL);
@@ -62,8 +62,8 @@ public final class BrandView extends View {
     float size = power ? r * .84f : Math.min(getWidth(), getHeight()) * .83f;
     c.drawBitmap(
         logo, null, new RectF(x - size / 2, y - size / 2, x + size / 2, y + size / 2), paint);
-    if (power && motion && isShown() && getWindowVisibility() == VISIBLE)
-      postInvalidateDelayed(busy ? 24 : 48);
+    if (power && busy && motion && isShown() && getWindowVisibility() == VISIBLE)
+      postInvalidateDelayed(24);
   }
 
   private Path face(float x, float y, float r) {

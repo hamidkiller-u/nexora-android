@@ -1,9 +1,9 @@
 {
-  "latestVersionCode": 204,
+  "latestVersionCode": 205,
   "minimumVersionCode": 0,
-  "versionName": "2.3.0",
-  "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.3.0.apk",
-  "sha256": "67718d737d18543adcb29c1e22b27fdac00a6d16a0b58c960d26dfe835a48045",
-  "notesFa": "حالت TUN و پروکسی محلی، اصلاح بررسی اینترنت، پینگ ذخیره‌شده و تست تکی، لیست‌های کادری، کشور مستقل، تازه‌سازی خودکار ساب و تنظیمات ساده‌تر.",
-  "notesEn": "TUN and local proxy modes, HTTPS connectivity checks, saved ping and single-server tests, server list cards, country badges, automatic subscriptions and simpler settings."
+  "versionName": "2.3.1",
+  "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.3.1.apk",
+  "sha256": "c41cc3b9fed7822fb33663beea943b524698721397fbef0ad04fbd2184180a8c",
+  "notesFa": "بازسازی کادرهای تنظیمات و مدیریت، بازگشت ترجمه نام کانفیگ‌ها و شخصی‌سازی، تعویض خودکار بهترین سرور هنگام اتصال و گزینه دیگر نپرس برای قطع اتصال.",
+  "notesEn": "Rebuilt settings and management cards, restored profile-label translation and personalization, best-server switching while connected and a do-not-ask disconnect choice."
 }

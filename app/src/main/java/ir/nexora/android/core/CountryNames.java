@@ -44,4 +44,17 @@ public final class CountryNames {
         + new String(Character.toChars(0x1F1E6+code.charAt(1)-'A'));
     return flag+" "+local+(persian.isEmpty()?"":" · "+persian);
   }
+
+  /** Country stays in its own badge; translating a label never changes the saved profile. */
+  public static String label(String name, boolean translate, boolean english) {
+    String result = title(name);
+    if (result.equals("Server")) return english ? "Server" : "سرور";
+    if (!translate || english) return result;
+    String[][] words = {{"server", "سرور"}, {"premium", "ویژه"}, {"free", "رایگان"},
+        {"direct", "مستقیم"}, {"automatic", "خودکار"}, {"auto", "خودکار"},
+        {"backup", "پشتیبان"}, {"gaming", "بازی"}, {"fast", "سریع"}, {"test", "تست"}};
+    for (String[] word : words)
+      result = result.replaceAll("(?i)(?<![\\p{L}])" + word[0] + "(?![\\p{L}])", word[1]);
+    return result;
+  }
 }

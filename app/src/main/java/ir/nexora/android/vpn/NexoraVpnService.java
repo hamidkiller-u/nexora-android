@@ -66,16 +66,23 @@ public final class NexoraVpnService extends VpnService {
           });
       return START_NOT_STICKY;
     }
-    if (phase.equals("connecting") || phase.equals("connected") || phase.equals("ready"))
+    boolean findingBest = intent != null && BEST.equals(intent.getAction());
+    if (!findingBest && (phase.equals("connecting") || phase.equals("connected") || phase.equals("ready")))
       return START_NOT_STICKY;
+    // Invalidate the old connection before queuing a replacement on the same worker.
+    // Its core and TUN are released before the quality tester acquires the engine lease.
+    QualityTester.cancelled = true;
     getSystemService(NotificationManager.class).cancel(11);
     startForeground(10, notification(Language.tr("در حال اتصال…", "Connecting…")));
     int token = generation.incrementAndGet();
     state("connecting", "");
-    bestAttempts = 0;
-    attempted.clear();
-    bestMode = intent != null && BEST.equals(intent.getAction());
-    worker.execute(() -> connect(token));
+    worker.execute(() -> {
+      if (token != generation.get()) return;
+      bestAttempts = 0;
+      attempted.clear();
+      bestMode = findingBest;
+      connect(token);
+    });
     return START_NOT_STICKY;
   }
 
@@ -102,9 +109,15 @@ public final class NexoraVpnService extends VpnService {
                                     + "/"
                                     + total)));
         if (cancelled(token)) return;
-        if (best == null) throw new IOException("No verified server");
-        store.select(best);
-        p = best;
+        if (best == null) {
+          // Restore the previous profile when the search finds no working alternative.
+          if (p.external()) throw new IOException("No verified server");
+          bestMode = false;
+        } else {
+          store.select(best);
+          p = best;
+        }
+        store.save();
       }
       if (bestMode) {
         attempted.add(p.id);
@@ -163,6 +176,7 @@ public final class NexoraVpnService extends VpnService {
       monitor =
           worker.scheduleWithFixedDelay(
               () -> {
+                if (token != generation.get()) return;
                 try {
                   if (!EngineRuntime.isRunning() || (!proxyMode && !Tunnel.isTunnelRunning()))
                     throw new IOException("موتور اتصال متوقف شد");
@@ -188,6 +202,7 @@ public final class NexoraVpnService extends VpnService {
                   }
                   sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
                 } catch (Throwable e) {
+                  if (token != generation.get()) return;
                   generation.incrementAndGet();
                   cleanup();
                   state("error", "اتصال متوقف شد؛ دوباره تلاش کنید");
