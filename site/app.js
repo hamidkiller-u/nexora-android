@@ -66,7 +66,7 @@ const translations = {
     downloadIntro: "Android for now. A Windows version is in the works.",
     preview: "Preview release",
     androidDetails:
-      "Version 2.4.0 · Android 7 or newer\nARM64 & ARMv7 · APK package",
+      "Version 2.4.1 · Android 7 or newer\nARM64 & ARMv7 · APK package",
     directDownload: "Download APK directly",
     androidPreviewNote:
       "Prerelease; final connection testing on an ARM phone is still required.",

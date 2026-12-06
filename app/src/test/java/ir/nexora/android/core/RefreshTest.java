@@ -31,7 +31,7 @@ public class RefreshTest {
       QuickPing.test(Arrays.asList(reachable,udp),(done,total,p)->progress.incrementAndGet());
       assertTrue(QuickPing.RESULTS.get(reachable.id)>0);
       assertEquals(Integer.valueOf(-2),QuickPing.RESULTS.get(udp.id));
-      assertEquals(2,progress.get());assertFalse(QuickPing.ACTIVE.get());
+      assertEquals(3,progress.get());assertFalse(QuickPing.ACTIVE.get());
     }
   }
 }

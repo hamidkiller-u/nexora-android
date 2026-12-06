@@ -9,18 +9,40 @@ import java.util.*;
 
 /** Download to private cache and verify package, version and signing key before installation. */
 public final class ApkUpdate {
-  public interface Progress { void changed(long bytes,long total); }
+  public interface Progress {
+    void changed(long bytes,long total);
+    default void stage(String stage) { }
+  }
+  public static File cached(Context context, UpdatePolicy policy) {
+    File apk = new File(new File(context.getCacheDir(), "exports"), "Nexora-update.apk");
+    if (!apk.isFile() || policy.sha256.isEmpty()) return null;
+    try {
+      if (!DeltaPatch.sha256(apk).equals(policy.sha256)) return null;
+      verify(context, apk, policy.latest);
+      return apk;
+    } catch (Exception invalid) { return null; }
+  }
   public static File download(Context context, UpdatePolicy policy, Progress progress) throws Exception {
-    File dir=new File(context.getCacheDir(),"exports"); dir.mkdirs();
+    return download(context, policy, progress, false);
+  }
+  public static File download(Context context, UpdatePolicy policy, Progress progress, boolean allowFull) throws Exception {
+    File cached = cached(context, policy);
+    if (cached != null) return cached;
+    File dir=new File(context.getCacheDir(),"exports");
+    if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("CACHE_WRITE");
     File temp=new File(dir,"update.part"), apk=new File(dir,"Nexora-update.apk");
     temp.delete(); apk.delete();
     File patch=new File(dir,"update.nxd");
     try {
-      UpdatePolicy.Delta delta=policy.deltaFor(ir.nexora.android.BuildConfig.VERSION_CODE);
+      PackageInfo installed = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+      long installedVersion = android.os.Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode;
+      UpdatePolicy.Delta delta=policy.deltaFor((int) installedVersion);
       if(delta!=null) {
         try {
+          progress.stage("delta");
           receive(delta.url,patch,progress);
           if(!DeltaPatch.sha256(patch).equals(delta.sha256))throw new IOException("PATCH_HASH");
+          progress.stage("applying");
           DeltaPatch.apply(new File(context.getApplicationInfo().sourceDir),patch,temp);
           verify(context,temp,policy.latest);
           if(!policy.sha256.isEmpty() && !DeltaPatch.sha256(temp).equals(policy.sha256))throw new IOException("APK_HASH");
@@ -29,8 +51,11 @@ public final class ApkUpdate {
         } catch(Exception failedPatch) {
           temp.delete();
           if(Thread.currentThread().isInterrupted() || failedPatch instanceof InterruptedIOException)throw failedPatch;
+          if (!allowFull) throw new IOException("FULL_DOWNLOAD_REQUIRED", failedPatch);
         } finally { patch.delete(); }
       }
+      if (!allowFull) throw new IOException("FULL_DOWNLOAD_REQUIRED");
+      progress.stage("full");
       receive(policy.url,temp,progress);
       if(!policy.sha256.isEmpty() && !DeltaPatch.sha256(temp).equals(policy.sha256))throw new IOException("APK_HASH");
       verify(context,temp,policy.latest);
@@ -44,7 +69,7 @@ public final class ApkUpdate {
     try {
       for(int redirects=0;redirects<6;redirects++) {
         if(!"https".equalsIgnoreCase(url.getProtocol()) || url.getUserInfo()!=null) throw new IOException("HTTPS_REQUIRED");
-        connection=(HttpURLConnection)url.openConnection();connection.setConnectTimeout(10000);connection.setReadTimeout(15000);connection.setInstanceFollowRedirects(false);
+        connection=(HttpURLConnection)url.openConnection();connection.setUseCaches(false);connection.setConnectTimeout(10000);connection.setReadTimeout(15000);connection.setInstanceFollowRedirects(false);
         int status=connection.getResponseCode();
         if(status==200)break;
         if(!Arrays.asList(301,302,303,307,308).contains(status))throw new IOException("HTTP_"+status);
@@ -66,6 +91,7 @@ public final class ApkUpdate {
         }
       }
       if(length>=0 && count!=length)throw new IOException("TRUNCATED");
+      progress.changed(count,length);
     } finally {if(connection!=null)connection.disconnect();}
   }
   @SuppressWarnings("deprecation")

@@ -39,6 +39,9 @@ public final class MainActivity extends Activity {
   private android.app.Dialog activeSheet;
   private int importCountBefore = -1;
   private int serverLimit = 60;
+  private ProgressDialog bestProgress;
+  private boolean ownsPing;
+  private ProgressDialog pingProgress;
 
   private LinearLayout root, body, serverList;
   private String serverQuery = "";
@@ -86,6 +89,8 @@ public final class MainActivity extends Activity {
           .show();
       return;
     }
+    try { updatePolicy = UpdatePolicy.parse(store.prefs.getString("updatePolicy", "{}")); }
+    catch (Exception noCachedPolicy) { updatePolicy = null; }
     SubscriptionRefreshJob.schedule(this);
     if (state != null) page = state.getString("page", "home");
     Language.load(this);
@@ -170,7 +175,10 @@ public final class MainActivity extends Activity {
   protected void onDestroy() {
     alive = false;
     handler.removeCallbacksAndMessages(null);
-    QuickPing.cancelled = true;
+    if (ownsPing) QuickPing.cancelled = true;
+    if (bestProgress != null) bestProgress.dismiss();
+    if (pingProgress != null) pingProgress.dismiss();
+    if (updateDialog != null) updateDialog.dismiss();
     io.shutdownNow();
     super.onDestroy();
   }
@@ -471,12 +479,12 @@ public final class MainActivity extends Activity {
     TextView protocol=text(selected==null?"＋":selected.protocol.toUpperCase(Locale.ROOT),12,GOLD,true);
     protocol.setGravity(Gravity.CENTER);protocol.setPadding(dp(16),dp(10),dp(16),dp(10));serverRow.addView(protocol);
     server.addView(serverRow);
-    if(selected!=null){gap(server,8);TextView country=text(countryLabel(selected),13,INK,false);country.setGravity(Gravity.CENTER);country.setPadding(dp(8),dp(8),dp(8),dp(8));country.setBackground(shape(palette.tint(.12f),10));server.addView(country,new LinearLayout.LayoutParams(-1,-2));}
     server.setOnClickListener(v->{page="servers";render();});body.addView(server);
     updateStatus();
   }
 
   void updateStatus() {
+    updateBestProgress();
     if (power == null) return;
     String phase = NexoraVpnService.phase;
     boolean connected = phase.equals("connected"),
@@ -508,7 +516,7 @@ public final class MainActivity extends Activity {
             : phase.equals("error")
                 ? NexoraVpnService.message
                 : phase.equals("connecting")
-                    ? Language.t("در حال برقراری اتصال")
+                    ? (NexoraVpnService.message.isEmpty() ? Language.t("در حال برقراری اتصال") : NexoraVpnService.message)
                     : ready
                         ? tx(
                             "تلاش دوباره خودکار؛ سرور دیگری را هم امتحان کن",
@@ -852,7 +860,7 @@ public final class MainActivity extends Activity {
     list.removeAllViews();
     Profile selected = store.selected();
     java.util.List<Profile> all = store.snapshot();
-    all.sort(Comparator.comparingInt((Profile p) -> p.latency > 0 ? p.latency : Integer.MAX_VALUE).thenComparing(p -> p.name));
+    all.sort(Comparator.comparingInt((Profile p) -> p.pingStatus > 0 ? p.pingStatus : Integer.MAX_VALUE).thenComparing(p -> p.name));
     int matches = 0;
     String layout = store.prefs.getString("serverLayout", "detail");
     LinearLayout gridRow = null;
@@ -867,33 +875,37 @@ public final class MainActivity extends Activity {
       if (matches > serverLimit) continue;
       LinearLayout card = card();
       boolean chosen = selected != null && selected.id.equals(p.id);
+      boolean connected = chosen && NexoraVpnService.phase.equals("connected");
       card.setPadding(dp(12), dp(layout.equals("compact") ? 6 : 14), dp(12), dp(layout.equals("compact") ? 6 : 14));
       if (chosen) {
-        GradientDrawable border = shape(palette.tint(.15f), 20); border.setStroke(dp(2), GOLD); card.setBackground(border);
+        GradientDrawable border = shape(connected ? (palette.light ? 0xFFE0EFE6 : 0xFF123A2B) : palette.tint(.15f), 16);
+        border.setStroke(dp(2), connected ? GREEN : GOLD); card.setBackground(border);
       }
       LinearLayout row = row();
-      TextView more = text("⋮", 24, MUTED, false);
-      more.setGravity(Gravity.CENTER);
-      more.setContentDescription(tx("گزینه‌های ", "Options for ") + p.name);
-      more.setOnClickListener(v -> profileOptions(p));
-      row.addView(more, new LinearLayout.LayoutParams(dp(40), dp(48)));
       LinearLayout info = column();
-      TextView title = text((p.favorite ? "★ " : "") + displayName(p), layout.equals("readable") ? 20 : 15, INK, true);
+      TextView title = text(displayName(p), layout.equals("readable") ? 20 : 15, INK, true);
       right(title);
       title.setMaxLines(layout.equals("compact") ? 1 : layout.equals("readable") ? 3 : 2);
       if(layout.equals("readable")) card.setMinimumHeight(dp(112));
       title.setEllipsize(android.text.TextUtils.TruncateAt.END);
       info.addView(title);
-      TextView subtitle=text(p.protocol.toUpperCase(Locale.ROOT),12,MUTED,false);right(subtitle);info.addView(subtitle);
+      TextView subtitle=text(p.protocol.toUpperCase(Locale.ROOT) + (connected ? tx("  ·  متصل", "  ·  Connected") : ""),12,connected?GREEN:MUTED,false);right(subtitle);info.addView(subtitle);
       weighted(row, info);
       card.addView(row);
-      LinearLayout badges=row();badges.setGravity(Gravity.CENTER_VERTICAL);gap(card,10);
-      TextView country=text(countryLabel(p),12,INK,false);country.setGravity(Gravity.CENTER);country.setSingleLine(true);country.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      country.setPadding(dp(8),dp(8),dp(8),dp(8));country.setBackground(shape(palette.tint(.09f),10));
-      country.setMinHeight(dp(44));badges.addView(country,new LinearLayout.LayoutParams(0,-2,1));
+      LinearLayout badges=row();badges.setGravity(Gravity.CENTER_VERTICAL);gap(card,4);
+      TextView favorite=cardIcon(p.favorite?"★":"☆",tx("علاقه‌مندی ", "Favorite ")+p.name,()->{
+        p.favorite=!p.favorite;try{store.save();}catch(Exception error){toast(tx("ذخیره نشد", "Could not save"));}fillServers(list,query);
+      });badges.addView(favorite,new LinearLayout.LayoutParams(dp(layout.equals("grid")?28:36),dp(44)));
+      TextView edit=cardIcon("✎",tx("ویرایش ", "Edit ")+p.name,()->editConfig(p));
+      badges.addView(edit,new LinearLayout.LayoutParams(dp(layout.equals("grid")?28:36),dp(44)));
+      TextView more=cardIcon("⋮",tx("گزینه‌های ", "Options for ")+p.name,()->profileOptions(p));
+      if (!layout.equals("grid")) badges.addView(more,new LinearLayout.LayoutParams(dp(28),dp(44)));
+      else card.setOnLongClickListener(v->{profileOptions(p);return true;});
+      badges.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
       TextView latency=actionButton(pingLabel(p),()->pingProfile(p));latency.setTextDirection(View.TEXT_DIRECTION_LTR);
-      latency.setTextColor(p.latency>0?GREEN:MUTED);latency.setContentDescription(tx("تست پینگ ", "Test ping ")+p.name);
-      LinearLayout.LayoutParams pingLayout=new LinearLayout.LayoutParams(0,-2,1);pingLayout.setMargins(dp(8),0,0,0);badges.addView(latency,pingLayout);
+      latency.setTextSize(12);latency.setPadding(dp(8),dp(5),dp(8),dp(5));
+      latency.setTextColor(p.pingStatus>0?GOLD:MUTED);latency.setContentDescription(tx("تست پینگ ", "Test ping ")+p.name);
+      badges.addView(latency,new LinearLayout.LayoutParams(-2,-2));
       card.addView(badges);
       card.setOnClickListener(
           v -> {
@@ -925,6 +937,11 @@ public final class MainActivity extends Activity {
       empty.setPadding(dp(12), dp(50), dp(12), dp(50));
       list.addView(empty);
     }
+  }
+
+  TextView cardIcon(String glyph, String description, Runnable action) {
+    TextView icon=text(glyph,19,MUTED,false);icon.setGravity(Gravity.CENTER);
+    icon.setContentDescription(description);icon.setOnClickListener(v->action.run());return icon;
   }
 
   String selectedGroupName() {
@@ -960,18 +977,57 @@ public final class MainActivity extends Activity {
 
   String pingLabel(Profile p) {
     if(QuickPing.RUNNING.contains(p.id))return tx("در حال تست…", "Testing…");
-    if(p.latency>0)return p.latency+" ms"+(p.pingStatus<0?" ↻":"");
+    if(p.pingStatus>0)return p.pingStatus+" ms";
     return p.pingStatus==-2?"UDP":p.pingStatus==-1?tx("بی‌پاسخ ↻", "Timeout ↻"):tx("پینگ ↻", "Ping ↻");
   }
 
   void pingProfile(Profile p) {
-    if(QuickPing.ACTIVE.get()){toast(tx("تست پینگ در حال اجراست", "A ping test is running"));return;}
-    io.execute(()->{
-      try{QuickPing.test(Collections.singletonList(p),(done,total,result)->{});store.save();}
-      catch(Exception e){ui(()->toast(tx("تست پینگ انجام نشد", "Ping test failed")));}
-      finally{ui(()->{if(page.equals("servers") && serverList!=null)fillServers(serverList,serverQuery);else render();});}
-    });
-    handler.postDelayed(()->{if(page.equals("servers")&&serverList!=null)fillServers(serverList,serverQuery);},120);
+    startPing(Collections.singletonList(p));
+  }
+
+  void updateBestProgress() {
+    boolean active = NexoraVpnService.searchingBest && NexoraVpnService.phase.equals("connecting");
+    if (active && bestProgress == null && alive && !isFinishing()) {
+      bestProgress = new ProgressDialog(this);
+      bestProgress.setTitle(tx("بهترین سرور", "Best server"));
+      bestProgress.setCancelable(false);
+      bestProgress.setButton(-2, tx("توقف", "Stop"), (d,w) ->
+          startService(new Intent(this, NexoraVpnService.class).setAction(NexoraVpnService.STOP)));
+      bestProgress.show();
+    }
+    if (bestProgress != null) {
+      if (active) bestProgress.setMessage(NexoraVpnService.message.isEmpty()
+          ? tx("در حال پینگ…", "Pinging…") : NexoraVpnService.message);
+      else {
+        bestProgress.dismiss(); bestProgress = null;
+        if (page.equals("servers") && serverList != null) fillServers(serverList, serverQuery);
+        if (NexoraVpnService.phase.equals("error")) toast(NexoraVpnService.message);
+      }
+    }
+  }
+
+  void editConfig(Profile p) {
+                    if (running()) {
+                      toast(Language.t("ابتدا اتصال را قطع کنید"));
+                      return;
+                    }
+                    editText(
+                        Language.t("ویرایش کانفیگ"),
+                        p.raw,
+                        true,
+                        s -> {
+                          Profile next = ExternalProfiles.parseOrV2Ray(s);
+                          next.name = p.name;
+                          next.favorite = p.favorite;
+                          next.assignGroup(p.group);
+                          synchronized (store) {
+                            store.profiles.remove(p);
+                            store.profiles.add(next);
+                            store.select(next);
+                            store.save();
+                          }
+                          render();
+                        });
   }
 
   void profileOptions(Profile p) {
@@ -1007,27 +1063,7 @@ public final class MainActivity extends Activity {
                         });
                     break;
                   case 2:
-                    if (running()) {
-                      toast(Language.t("ابتدا اتصال را قطع کنید"));
-                      return;
-                    }
-                    editText(
-                        Language.t("ویرایش کانفیگ"),
-                        p.raw,
-                        true,
-                        s -> {
-                          Profile next = ExternalProfiles.parseOrV2Ray(s);
-                          next.name = p.name;
-                          next.favorite = p.favorite;
-                          next.assignGroup(p.group);
-                          synchronized (store) {
-                            store.profiles.remove(p);
-                            store.profiles.add(next);
-                            store.select(next);
-                            store.save();
-                          }
-                          render();
-                        });
+                    editConfig(p);
                     break;
                   case 3:
                     startActivity(
@@ -1126,31 +1162,59 @@ public final class MainActivity extends Activity {
   }
 
   void ping(boolean choose) {
-    if (QuickPing.ACTIVE.get()) { QuickPing.cancelled = true; return; }
     java.util.List<Profile> profiles = new ArrayList<>();
     for (Profile p : store.snapshot())
-      if ((serverGroup.equals("all") || p.group.equals(serverGroup)) && (!favoritesOnly || p.favorite)
-          && (serverQuery.isEmpty() || (p.name + " " + displayName(p) + " " + p.protocol).toLowerCase(Locale.ROOT).contains(serverQuery.toLowerCase(Locale.ROOT)))) profiles.add(p);
-    if(page.equals("home") && store.selected()!=null) {profiles.clear();profiles.add(store.selected());}
+      if (!page.equals("servers") || ((serverGroup.equals("all") || p.group.equals(serverGroup)) && (!favoritesOnly || p.favorite)
+          && (serverQuery.isEmpty() || (p.name + " " + displayName(p) + " " + p.protocol).toLowerCase(Locale.ROOT).contains(serverQuery.toLowerCase(Locale.ROOT))))) profiles.add(p);
+    startPing(profiles);
+  }
+
+  void startPing(java.util.List<Profile> profiles) {
+    if (QuickPing.ACTIVE.get() || ownsPing || NexoraVpnService.searchingBest) {
+      toast(tx("تست پینگ در حال اجراست", "A ping test is running")); return;
+    }
     if (profiles.isEmpty()) { toast(tx("ابتدا سرور اضافه کنید", "Add a server first")); return; }
-    ProgressDialog dialog = new ProgressDialog(this);
+    ownsPing = true;
+    java.util.concurrent.atomic.AtomicBoolean stopRequested = new java.util.concurrent.atomic.AtomicBoolean();
+    ProgressDialog dialog = new ProgressDialog(this); pingProgress = dialog;
+    dialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+    dialog.setIndeterminate(false);dialog.setMax(profiles.size());dialog.setProgress(0);
     dialog.setTitle(tx("تست پینگ", "Ping test"));
-    dialog.setMessage("0 / " + profiles.size());
-    dialog.setButton(-2, tx("توقف", "Stop"), (d,w) -> QuickPing.cancelled = true);
-    dialog.setOnCancelListener(d -> QuickPing.cancelled = true);
+    dialog.setMessage(tx("در حال پینگ…", "Pinging…"));
+    dialog.setCancelable(false);
+    dialog.setButton(-2, tx("توقف", "Stop"), (d,w) -> { stopRequested.set(true); QuickPing.cancelled = true; });
     dialog.show();
     io.execute(() -> {
       long[] lastPaint={0};
-      try { QuickPing.test(profiles, (done,total,p) -> {
-        long now=SystemClock.elapsedRealtime();
-        if(done!=total && now-lastPaint[0]<300)return;
-        lastPaint[0]=now;
+      try {
+        QuickPing.test(profiles, (done,total,p) -> {
+          long now=SystemClock.elapsedRealtime();
+          if(done!=0 && done!=total && now-lastPaint[0]<250)return;
+          lastPaint[0]=now;
+          ui(() -> {
+            dialog.setProgress(done);
+            if (page.equals("servers") && serverList != null) fillServers(serverList, serverQuery);
+          });
+        }, stopRequested::get);
+      } catch (Exception error) { ui(() -> toast(tx("تست پینگ متوقف شد", "Ping test stopped"))); }
+      finally {
+        try {store.save();} catch(Exception ignored){}
         ui(() -> {
-          dialog.setMessage(done + " / " + total + " · " + displayName(p));
+          ownsPing = false;
+          boolean stopped = QuickPing.cancelled || stopRequested.get();
+          long success = profiles.stream().filter(p -> p.pingStatus > 0).count();
+          dialog.setMessage(tx("تست پینگ ", "Ping test ") + (stopped ? tx("متوقف شد", "stopped") : tx("تمام شد", "completed"))
+              + "\n\u2066" + success + " / " + profiles.size() + "\u2069" + tx(" سرور پاسخ داد", " servers responded"));
+          dialog.getButton(-2).setText(tx("بستن", "Close"));
+          dialog.getButton(-2).setOnClickListener(v -> dialog.dismiss());
+          dialog.setCancelable(true);
           if (page.equals("servers") && serverList != null) fillServers(serverList, serverQuery);
+          else {
+            if (profiles.size() > 1) { page="servers";serverGroup="all";favoritesOnly=false;serverQuery=""; }
+            render();
+          }
         });
-      }); } catch (Exception error) { ui(() -> toast(tx("تست پینگ متوقف شد", "Ping test stopped"))); }
-      finally { try {store.save();} catch(Exception ignored){} ui(() -> { dialog.dismiss(); if (page.equals("home")) render(); }); }
+      }
     });
   }
 
@@ -1219,7 +1283,8 @@ public final class MainActivity extends Activity {
   }
 
   void bestServer() {
-    if (QualityTester.ACTIVE.get()) {
+    if (updateRequired()) { showUpdate(); return; }
+    if (QualityTester.ACTIVE.get() || QuickPing.ACTIVE.get() || ownsPing || NexoraVpnService.searchingBest) {
       toast(tx("جستجوی بهترین سرور در حال اجراست", "A server quality test is already running"));
       return;
     }
@@ -1320,7 +1385,7 @@ public final class MainActivity extends Activity {
   String qualityText(Profile p) {
     Quality q = p == null ? null : QualityTester.RESULTS.get(p.id);
     Integer quick = p == null ? null : QuickPing.RESULTS.get(p.id);
-    return p != null && p.latency > 0 ? p.latency + " ms" : tx("تست پینگ", "Ping test");
+    return p == null ? tx("تست پینگ", "Ping test") : pingLabel(p);
   }
 
   java.util.List<Profile> parseImports(String raw) throws Exception {
@@ -1723,8 +1788,7 @@ public final class MainActivity extends Activity {
                 .putBoolean("fragmentTls",false).putBoolean("lan",false).putInt("socksPort",10808)
                 .putInt("httpPort",10809).putBoolean("speedFirst",false).apply();render(); });
         setting(list,tx("تست پینگ", "Ping test"),tx("پاسخ سریع سرور؛ بدون قطع VPN", "Quick endpoint response; keeps VPN connected"),()->ping(false));
-        section(
-            list, tx("تست کیفیت اینترنت از داخل اتصال", "Quality measured through the connection"));
+        section(list, tx("تنظیمات اتصال", "Connection settings"));
         toggle(
             list,
             tx("Fragment کردن TLS ClientHello", "Fragment TLS ClientHello"),
@@ -1734,29 +1798,10 @@ public final class MainActivity extends Activity {
             "fragmentTls");
         setting(
             list,
-            tx("معیار بهترین سرور", "Best server criterion"),
-            store.prefs.getBoolean("speedFirst", false)
-                ? tx("سرعت دانلود + پایداری", "Download speed + stability")
-                : tx("تأخیر HTTPS + پایداری", "HTTPS latency + stability"),
-            () ->
-                choice(
-                    tx("معیار انتخاب", "Selection criterion"),
-                    new String[] {
-                      tx("تأخیر و پایداری", "Latency & stability"),
-                      tx(
-                          "سرعت و پایداری؛ مصرف حدود ۱ مگابایت برای هر سرور",
-                          "Speed & stability; about 1 MB per server")
-                    },
-                    w -> {
-                      store.prefs.edit().putBoolean("speedFirst", w == 1).apply();
-                      render();
-                    }));
-        setting(
-            list,
             tx("بهترین سرور و اتصال", "Find best server & connect"),
             tx(
-                "انتخاب تأییدشده؛ تلاش با حداکثر سه گزینه",
-                "Verified selection; up to three connection attempts"),
+                "پینگ گروهی، سپس اتصال از کمترین پینگ؛ با تلاش خودکار برای سرور بعدی",
+                "Ping the list, connect in latency order, and retry the next server"),
             this::bestServer);
         break;
       case "routing":
@@ -2281,22 +2326,44 @@ public final class MainActivity extends Activity {
 
   private UpdatePolicy updatePolicy;
   private File pendingApk;
-  private boolean downloadingUpdate;
+  private boolean downloadingUpdate, checkingUpdate;
+  private AlertDialog updateDialog;
 
-  void downloadUpdate() {
+  void downloadUpdate() { downloadUpdate(false); }
+
+  void downloadUpdate(boolean allowFull) {
     if(updatePolicy==null || downloadingUpdate)return;
     downloadingUpdate=true;
     UpdatePolicy policy=updatePolicy;
     ProgressDialog dialog=new ProgressDialog(this);
     dialog.setTitle(tx("دریافت به‌روزرسانی", "Downloading update"));
-    dialog.setMessage(tx("در حال دانلود…", "Downloading…"));
+    dialog.setMessage(tx("در حال دریافت تغییرات…", "Downloading changes…"));
     dialog.setCancelable(false);dialog.show();
     io.execute(()->{
       try {
-        File apk=ApkUpdate.download(this,policy,(bytes,total)->ui(()->dialog.setMessage(MainActivity.bytes(bytes)+(total>0?" / "+MainActivity.bytes(total):""))));
+        File apk=ApkUpdate.download(this,policy,new ApkUpdate.Progress() {
+          String label=tx("دریافت تغییرات", "Downloading changes");
+          public void stage(String stage) {
+            label=stage.equals("applying") ? tx("آماده‌سازی و بررسی به‌روزرسانی…", "Preparing and verifying update…")
+                : stage.equals("full") ? tx("دریافت فایل کامل", "Downloading full app") : tx("دریافت تغییرات", "Downloading changes");
+            String message=label; ui(()->dialog.setMessage(message));
+          }
+          public void changed(long bytes,long total) {
+            String message=label+"\n"+MainActivity.bytes(bytes)+(total>0?" / "+MainActivity.bytes(total):"");
+            ui(()->dialog.setMessage(message));
+          }
+        },allowFull);
         ui(()->{dialog.dismiss();downloadingUpdate=false;pendingApk=apk;installUpdate();});
       } catch(Exception error) {
-        ui(()->{dialog.dismiss();downloadingUpdate=false;toast(tx("دریافت یا تأیید به‌روزرسانی ناموفق بود؛ دوباره تلاش کنید", "Update download or verification failed; please retry"));});
+        ui(()->{
+          dialog.dismiss();downloadingUpdate=false;
+          if ("FULL_DOWNLOAD_REQUIRED".equals(error.getMessage())) {
+            new AlertDialog.Builder(this).setTitle(tx("بسته تغییرات قابل استفاده نیست", "Changes package unavailable"))
+                .setMessage(tx("دریافت کم‌حجم برای نسخه نصب‌شده تأیید نشد. فایل کامل برنامه فقط با انتخاب شما دانلود می‌شود.", "A small update could not be verified for this installed version. Download the complete app only if you choose."))
+                .setPositiveButton(tx("دریافت فایل کامل", "Download full app"),(d,w)->downloadUpdate(true))
+                .setNegativeButton(tx("تلاش دوباره", "Retry changes"),(d,w)->downloadUpdate(false)).show();
+          } else toast(tx("دریافت یا تأیید به‌روزرسانی ناموفق بود؛ دوباره تلاش کنید", "Update download or verification failed; please retry"));
+        });
       }
     });
   }
@@ -2315,17 +2382,22 @@ public final class MainActivity extends Activity {
   }
 
   void checkUpdates(boolean manual) {
+    if (checkingUpdate || downloadingUpdate) return;
+    checkingUpdate = true;
     io.execute(
         () -> {
           try {
             UpdatePolicy policy = UpdatePolicy.fetch();
-            updatePolicy = policy;
+            store.prefs.edit().putString("updatePolicy", policy.serialized).apply();
+            File cached = ApkUpdate.cached(this,policy);
             ui(
                 () -> {
+                  checkingUpdate = false; updatePolicy = policy; pendingApk = cached;
                   if (policy.latest > BuildConfig.VERSION_CODE) showUpdate();
                   else if (manual) toast(tx("نسخه جدیدتری موجود نیست", "You're up to date"));
                 });
           } catch (Exception e) {
+            ui(() -> checkingUpdate = false);
             if (manual)
               ui(
                   () ->
@@ -2342,14 +2414,17 @@ public final class MainActivity extends Activity {
   }
 
   void showUpdate() {
-    if (updatePolicy == null) return;
-    new AlertDialog.Builder(this)
-        .setTitle(tx("نسخه جدید در دسترس است", "New version available"))
-        .setMessage(tx(updatePolicy.notesFa, updatePolicy.notesEn))
+    if (updatePolicy == null || downloadingUpdate || (updateDialog != null && updateDialog.isShowing())) return;
+    UpdatePolicy.Delta delta = updatePolicy.deltaFor(BuildConfig.VERSION_CODE);
+    boolean cached = pendingApk != null && pendingApk.isFile();
+    String size = delta != null && delta.size > 0 ? "\n" + tx("حجم تغییرات: ", "Changes: ") + bytes(delta.size) : "";
+    updateDialog = new AlertDialog.Builder(this)
+        .setTitle(updateRequired() ? tx("به‌روزرسانی الزامی است", "Update required") : tx("نسخه جدید در دسترس است", "New version available"))
+        .setMessage(tx(updatePolicy.notesFa, updatePolicy.notesEn) + size + (cached ? "\n" + tx("فایل دریافت‌شده آماده نصب است", "Downloaded update is ready to install") : ""))
         .setCancelable(!updateRequired())
         .setPositiveButton(
-            tx("دریافت و نصب", "Download and install"),
-            (d, w) -> downloadUpdate())
+            cached ? tx("نصب نسخه دریافت‌شده", "Install downloaded update") : tx("دریافت و نصب", "Download and install"),
+            (d, w) -> { if (cached) installUpdate(); else downloadUpdate(); })
         .setNegativeButton(
             updateRequired() ? tx("بستن برنامه", "Close app") : tx("بعداً", "Later"),
             (d, w) -> {

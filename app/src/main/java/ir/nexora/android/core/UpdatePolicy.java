@@ -11,10 +11,11 @@ import java.util.*;
  */
 public final class UpdatePolicy {
   public int latest, minimum;
-  public String url, notesFa, notesEn, sha256;
+  public String url, notesFa, notesEn, sha256, serialized;
   public static final class Delta {
     public int from;
     public String url, sha256;
+    public long size;
   }
   public final List<Delta> deltas=new ArrayList<>();
   public Delta deltaFor(int installed) { for(Delta delta:deltas)if(delta.from==installed)return delta;return null; }
@@ -34,6 +35,7 @@ public final class UpdatePolicy {
   public static UpdatePolicy parse(String value) throws Exception {
     JSONObject o = new JSONObject(value);
     UpdatePolicy p = new UpdatePolicy();
+    p.serialized = value;
     p.latest = o.getInt("latestVersionCode");
     p.minimum = o.optInt("minimumVersionCode", 0);
     if (p.minimum > p.latest || p.minimum < 0 || p.latest < 1)
@@ -48,6 +50,9 @@ public final class UpdatePolicy {
         delta.from=item.getInt("fromVersionCode");
         if(delta.from<1 || delta.from>=p.latest)throw new IOException("INVALID_DELTA_VERSION");
         delta.url=trustedUrl(item.getString("url"));delta.sha256=hash(item.getString("sha256"));
+        delta.size=item.optLong("size",0);
+        if(delta.size<0 || delta.size>DeltaPatch.MAX_APK)throw new IOException("INVALID_DELTA_SIZE");
+        if(p.deltaFor(delta.from)!=null)throw new IOException("DUPLICATE_DELTA_VERSION");
         p.deltas.add(delta);
       }
     }
@@ -60,6 +65,8 @@ public final class UpdatePolicy {
     HttpURLConnection c =
         (HttpURLConnection)
             new URL("https://nexora.hamidgogoli.ir/android-update.json").openConnection();
+    c.setUseCaches(false);
+    c.setRequestProperty("Cache-Control", "no-cache");
     c.setConnectTimeout(6000);
     c.setReadTimeout(6000);
     c.setInstanceFollowRedirects(false);

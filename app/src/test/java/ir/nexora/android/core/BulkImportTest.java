@@ -34,7 +34,7 @@ public class BulkImportTest {
     assertEquals("DE",CountryNames.country("Server in Germany"));
     assertEquals("US",CountryNames.country("USA Premium"));
     assertEquals("GB",CountryNames.country("London Backup"));
-    assertEquals("پشتیبان",CountryNames.label("London Backup",true,false));
+    assertEquals("بریتانیا پشتیبان",CountryNames.label("London Backup",true,false));
   }
   @Test public void invalidDnsCannotBeSaved() {
     assertEquals("1.1.1.1",ConnectionSettings.dns(" 1.1.1.1 "));

@@ -19,11 +19,11 @@ public final class NexoraVpnService extends VpnService {
   public static final String BEST = "ir.nexora.android.BEST";
   private boolean coreLeased;
   private boolean bestMode;
+  public static volatile boolean searchingBest;
+  private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor();
   public static volatile boolean proxyMode;
   private volatile String currentName = "";
-  private int probeTick;
   private int bestAttempts;
-  private final java.util.Set<String> attempted = new java.util.HashSet<>();
   public static final String STOP = "ir.nexora.android.STOP", CHANGED = "ir.nexora.android.STATE";
   public static volatile String phase = "idle", message = "";
   public static volatile long started = 0, up = 0, down = 0;
@@ -62,6 +62,7 @@ public final class NexoraVpnService extends VpnService {
       return START_NOT_STICKY;
     }
     boolean findingBest = intent != null && BEST.equals(intent.getAction());
+    if (findingBest && searchingBest && phase.equals("connecting")) return START_NOT_STICKY;
     if (!findingBest && (phase.equals("connecting") || phase.equals("connected") || phase.equals("ready")))
       return START_NOT_STICKY;
     // Invalidate the old connection before queuing a replacement on the same worker.
@@ -71,11 +72,11 @@ public final class NexoraVpnService extends VpnService {
     proxyMode = getSharedPreferences("settings", MODE_PRIVATE).getString("connectionMode", "tun").equals("proxy");
     startForeground(10, notification(Language.tr("در حال اتصال…", "Connecting…")));
     int token = generation.incrementAndGet();
+    searchingBest = findingBest;
     state("connecting", "");
     worker.execute(() -> {
       if (token != generation.get()) return;
       bestAttempts = 0;
-      attempted.clear();
       bestMode = findingBest;
       connect(token);
     });
@@ -86,36 +87,84 @@ public final class NexoraVpnService extends VpnService {
     try {
       cleanup();
       Store store = Store.get(this);
-      Profile p = store.selected();
-      if (p == null) throw new IOException("ابتدا یک سرور اضافه کنید");
-      if (p.external() && !bestMode) throw new IOException("External client required");
-      if (bestMode && bestAttempts == 0) {
-        Profile best =
-            QualityTester.test(
-                this,
-                store.snapshot(),
-                store.prefs.getBoolean("speedFirst", false),
-                (done, total, profile) ->
-                    startForeground(
-                            10,
-                            notification(
-                                Language.tr("بررسی بهترین سرور ", "Finding best server ")
-                                    + done
-                                    + "/"
-                                    + total)));
-        if (cancelled(token)) return;
-        if (best == null) {
-          throw new IOException("No verified server");
-        } else {
-          store.select(best);
-          p = best;
-        }
-        store.save();
-      }
+      java.util.List<Profile> candidates = new java.util.ArrayList<>();
       if (bestMode) {
-        attempted.add(p.id);
-        bestAttempts++;
+        java.util.List<Profile> profiles = new java.util.ArrayList<>();
+        for (Profile p : store.snapshot()) if (!p.external()) profiles.add(p);
+        long[] lastProgress = {0};
+        QuickPing.test(profiles, (done, total, profile) -> {
+          if (token != generation.get()) return;
+          long now = SystemClock.elapsedRealtime();
+          if (done != 0 && done != total && now - lastProgress[0] < 200) return;
+          lastProgress[0] = now;
+          state("connecting", Language.tr("در حال پینگ… ", "Pinging… ") + done + " / " + total);
+        }, () -> token != generation.get());
+        if (cancelled(token)) return;
+        store.save();
+        candidates = BestServerPlan.rank(profiles, new java.util.HashMap<>(QuickPing.RESULTS));
+        if (candidates.isEmpty()) throw new IOException("No reachable server");
+      } else {
+        Profile selected = store.selected();
+        if (selected == null || selected.external()) throw new IOException("No native profile");
+        candidates.add(selected);
       }
+      long searchDeadline = SystemClock.elapsedRealtime() + 90_000;
+      Throwable last = new IOException("No working server");
+      for (int index = 0; index < candidates.size(); index++) {
+        if (cancelled(token)) return;
+        if (SystemClock.elapsedRealtime() >= searchDeadline) break;
+        Profile p = candidates.get(index);
+        store.select(p);
+        bestAttempts = index + 1;
+        String name = CountryNames.label(p.name, store.prefs.getBoolean("translateNames", true), Language.english);
+        state("connecting", Language.tr("تلاش اتصال ", "Connecting ") + bestAttempts + " / " + candidates.size() + " · " + name);
+        Thread connectionThread = Thread.currentThread();
+        ScheduledFuture<?> limit = watchdog.schedule(() -> {
+          if (phase.equals("connecting") && generation.compareAndSet(token, token + 1)) {
+            searchingBest = false;
+            state("error", Language.tr("زمان اتصال تمام شد؛ دوباره تلاش کنید", "Connection timed out; please retry"));
+            connectionThread.interrupt();
+          }
+        }, Math.min(25_000, Math.max(1, searchDeadline - SystemClock.elapsedRealtime())), TimeUnit.MILLISECONDS);
+        try {
+          connectCandidate(token, p, store);
+          return;
+        } catch (Throwable failure) {
+          last = failure;
+          cleanup();
+          if (!bestMode || failure instanceof LinkageError || "ARM_REQUIRED".equals(failure.getMessage()) || "Core busy".equals(failure.getMessage())) break;
+        } finally { limit.cancel(false); }
+      }
+      throw last;
+    } catch (Throwable e) {
+      if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+        diagnostic = e.getClass().getName() + ": " + e.getMessage();
+      cleanup();
+      searchingBest = false;
+      if (token == generation.get()) {
+        String text =
+            e instanceof UnsatisfiedLinkError
+                ? "موتور اتصال برای معماری این دستگاه موجود نیست"
+                : "ARM_REQUIRED".equals(e.getMessage())
+                    ? Language.tr(
+                        "موتور اتصال برای این معماری موجود نیست",
+                        "Connection engine requires an ARM device")
+                    : e instanceof SocketTimeoutException
+                        ? "سرور پاسخ نداد"
+                        : e instanceof IOException
+                            ? "سرور در دسترس نیست یا تأیید اتصال ناموفق بود"
+                            : "کانفیگ یا موتور اتصال خطا دارد";
+        state("error", text);
+        finish();
+      }
+    } finally {
+      Thread.interrupted();
+      if (phase.equals("error") && token != generation.get()) finish();
+    }
+  }
+
+  private void connectCandidate(int token, Profile p, Store store) throws Exception {
+      cleanup();
       if (!(coreLeased = CoreRuntime.LEASE.tryAcquire())) throw new IOException("Core busy");
       CoreRuntime.initialize(this);
       nativeReady = true;
@@ -130,7 +179,6 @@ public final class NexoraVpnService extends VpnService {
 
       proxyMode = store.prefs.getString("connectionMode", "tun").equals("proxy");
       currentName = p.name;
-      probeTick = 0;
       if (!proxyMode) {
       Builder builder =
           new Builder()
@@ -160,10 +208,10 @@ public final class NexoraVpnService extends VpnService {
       }
       if (cancelled(token)) return;
       // A running core alone does not prove that the remote server works.
-      state("connecting", "");
       verifyProxy(store.prefs.getInt("httpPort", 10809));
       if (cancelled(token)) return;
       started = SystemClock.elapsedRealtime();
+      searchingBest = false;
       state("connected", "");
       startForeground(10, notification(p.name));
       monitor =
@@ -185,14 +233,6 @@ public final class NexoraVpnService extends VpnService {
                       down = traffic.optLong("down", traffic.optLong("downlink"));
                     } catch (Exception unavailableCounters) { up = 0; down = 0; }
                   }
-                  // A failed destination check is retried; it never leaves the UI stuck forever.
-                  if (phase.equals("ready") && ++probeTick >= 15) {
-                    probeTick = 0;
-                    try {
-                      verifyProxy(store.prefs.getInt("httpPort", 10809));
-                      if (token == generation.get()) state("connected", "");
-                    } catch (Exception ignored) { }
-                  }
                   sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
                 } catch (Throwable e) {
                   if (token != generation.get()) return;
@@ -205,52 +245,6 @@ public final class NexoraVpnService extends VpnService {
               1,
               1,
               TimeUnit.SECONDS);
-    } catch (Throwable e) {
-      if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
-        diagnostic = e.getClass().getName() + ": " + e.getMessage();
-      cleanup();
-      if (bestMode && bestAttempts > 0 && bestAttempts < 3 && token == generation.get()) {
-        try {
-          Store data = Store.get(this);
-          Profile next =
-              data.snapshot().stream()
-                  .filter(
-                      candidate ->
-                          !attempted.contains(candidate.id)
-                              && QualityTester.RESULTS.containsKey(candidate.id)
-                              && QualityTester.RESULTS.get(candidate.id).valid())
-                  .min(
-                      java.util.Comparator.comparingDouble(
-                          candidate ->
-                              QualityTester.RESULTS
-                                  .get(candidate.id)
-                                  .score(data.prefs.getBoolean("speedFirst", false))))
-                  .orElse(null);
-          if (next != null) {
-            data.select(next);
-            connect(token);
-            return;
-          }
-        } catch (Exception ignored) {
-        }
-      }
-      if (token == generation.get()) {
-        String text =
-            e instanceof UnsatisfiedLinkError
-                ? "موتور اتصال برای معماری این دستگاه موجود نیست"
-                : "ARM_REQUIRED".equals(e.getMessage())
-                    ? Language.tr(
-                        "موتور اتصال برای این معماری موجود نیست",
-                        "Connection engine requires an ARM device")
-                    : e instanceof SocketTimeoutException
-                        ? "سرور پاسخ نداد"
-                        : e instanceof IOException
-                            ? "سرور در دسترس نیست یا تأیید اتصال ناموفق بود"
-                            : "کانفیگ یا موتور اتصال خطا دارد";
-        state("error", text);
-        finish();
-      }
-    }
   }
 
   private boolean cancelled(int token) {
@@ -322,6 +316,7 @@ public final class NexoraVpnService extends VpnService {
   }
 
   private void state(String next, String text) {
+    if (!next.equals("connecting")) searchingBest = false;
     phase = next;
     message = Language.t(text);
     sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
@@ -398,6 +393,7 @@ public final class NexoraVpnService extends VpnService {
           if (!phase.equals("error")) state("idle", "");
         });
     worker.shutdown();
+    watchdog.shutdownNow();
     super.onDestroy();
   }
 }

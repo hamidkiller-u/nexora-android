@@ -71,12 +71,40 @@ public final class CountryNames {
     return flag+" "+local+(persian.isEmpty()?"":" · "+persian);
   }
 
-  /** Country stays in its own badge; translating a label never changes the saved profile. */
+  /** Translate the actual title; raw profile/export text is never changed. */
   public static String label(String name, boolean translate, boolean english) {
-    String result = title(name);
-    if (result.equals("Server")) return english ? "Server" : "سرور";
-    if (!translate || english) return result;
-    String[][] words = {{"server", "سرور"}, {"premium", "ویژه"}, {"free", "رایگان"},
+    if (!translate) return name;
+    Locale language = english ? Locale.ENGLISH : FA;
+    Matcher match = NAME_PATTERN.matcher(name);
+    StringBuffer translated = new StringBuffer();
+    while (match.find()) {
+      String code = NAMES.get(match.group().toLowerCase(Locale.ROOT));
+      match.appendReplacement(translated, Matcher.quoteReplacement(new Locale("", code).getDisplayCountry(language)));
+    }
+    match.appendTail(translated);
+    match = CODE_PATTERN.matcher(translated.toString());
+    translated = new StringBuffer();
+    while (match.find()) {
+      String code = match.group();
+      // Only uppercase standalone codes are country labels, never ordinary words like "in".
+      match.appendReplacement(translated, Matcher.quoteReplacement(code.equals(code.toUpperCase(Locale.ROOT))
+          ? new Locale("", code).getDisplayCountry(language) : code));
+    }
+    match.appendTail(translated);
+    String result = translated.toString();
+    StringBuilder clean = new StringBuilder();
+    result.codePoints().forEach(point -> {
+      boolean flag = point >= 0x1F1E6 && point <= 0x1F1FF;
+      clean.appendCodePoint(Character.getType(point) == Character.OTHER_SYMBOL && !flag ? ' ' : point);
+    });
+    result = clean.toString().replaceAll("[|•·✦]+", " ").replaceAll("\\s+", " ").trim();
+    String country = country(name);
+    if (!country.isEmpty()) {
+      String local = new Locale("", country).getDisplayCountry(language);
+      result = result.replaceAll("(?:" + Pattern.quote(local) + "[\\s—-]+){2,}", java.util.regex.Matcher.quoteReplacement(local + " "));
+    }
+    if (english) return result;
+    String[][] words = {{"half-price", "نیم‌بها"}, {"half price", "نیم‌بها"}, {"server", "سرور"}, {"premium", "ویژه"}, {"free", "رایگان"},
         {"direct", "مستقیم"}, {"automatic", "خودکار"}, {"auto", "خودکار"},
         {"backup", "پشتیبان"}, {"unlimited", "نامحدود"}, {"stable", "پایدار"}, {"recommended", "پیشنهادی"}, {"mobile", "موبایل"}, {"private", "خصوصی"}, {"public", "عمومی"}, {"secure", "امن"}, {"speed", "سرعت"}, {"gaming", "بازی"}, {"fast", "سریع"}, {"test", "تست"}};
     for (String[] word : words)
