@@ -9,7 +9,7 @@
 کانفیگ‌های تو. سرورهای تو. اتصال، به سبک تو.
 
 [![Android](https://img.shields.io/badge/Android-7%2B-3DDC84?style=flat-square)](https://nexora.hamidgogoli.ir/#android-download)
-[![Release](https://img.shields.io/badge/Release-2.4.1-d7a94d?style=flat-square)](https://github.com/hamidkiller-u/nexora-android/releases/latest)
+[![Release](https://img.shields.io/badge/Release-2.4.2-d7a94d?style=flat-square)](https://github.com/hamidkiller-u/nexora-android/releases/latest)
 [![Build](https://github.com/hamidkiller-u/nexora-android/actions/workflows/android.yml/badge.svg)](https://github.com/hamidkiller-u/nexora-android/actions/workflows/android.yml)
 
 [**دانلود**](#دانلود) · [**قابلیت‌ها**](#features) · [**تماشای تیزر**](https://nexora.hamidgogoli.ir/?lang=fa#teaser) · [**وب‌سایت**](https://nexora.hamidgogoli.ir/?lang=fa)
@@ -24,7 +24,7 @@
 <img src="docs/assets/android-interface.jpg" alt="تصاویر واقعی صفحه خانه، فهرست سرورها و تم‌های نکسورا اندروید با کانفیگ‌های نمایشی" width="900" />
 </div>
 
-## تغییرات ۲.۴.۱
+## تغییرات ۲.۴.۲
 
 - ورود گروهی کانفیگ‌ها و انتقال چند کانفیگ در یک گروه؛ ترمیم گروه‌های دستی پراکنده قبلی.
 - پینگ گروهی هم‌زمان با پنجره پیشرفت و نمایش نتیجه همه سرورها؛ تلاش اتصال به‌ترتیب کمترین پینگ و ادامه با گزینه بعدی هنگام شکست.
@@ -33,11 +33,11 @@
 
 ## دانلود
 
-**نسخهٔ ۲.۴.۱ · بیلد ۲۰۷ · اندروید ۷ و بالاتر**
+**نسخهٔ ۲.۴.۲ · بیلد ۲۰۸ · اندروید ۷ و بالاتر**
 
 | گوشی شما | فایل نصب |
 | ---: | ---: |
-| **ARM64 یا ARMv7** | [**دانلود فایل APK اندروید**](https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.4.1.apk) |
+| **ARM64 یا ARMv7** | [**دانلود فایل APK اندروید**](https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.4.2.apk) |
 
 هر دو معماری ARM در همین فایل قرار دارند. فایل را باز کن و نصب را با نصب‌کنندهٔ اندروید تأیید کن.
 
@@ -105,7 +105,7 @@ TUN با رابط VPN اندروید، ترافیک دستگاه را طبق ق�
 <details>
 <summary><b>نسخهٔ قبلی مستقیم به‌روز می‌شود؟</b></summary>
 
-بیلد ۲۰۷ با همان گواهی امضای بیلد ۲۰۳ ساخته شده است. نسخهٔ اصلی ۱.۰.۱ کلید متفاوتی داشت؛ پیش از جایگزینی آن نصب قدیمی، باید از کانفیگ‌ها خروجی گرفت.
+بیلد ۲۰۸ با همان گواهی امضای بیلد ۲۰۳ ساخته شده است. نسخهٔ اصلی ۱.۰.۱ کلید متفاوتی داشت؛ پیش از جایگزینی آن نصب قدیمی، باید از کانفیگ‌ها خروجی گرفت.
 
 </details>
 
@@ -117,7 +117,7 @@ TUN با رابط VPN اندروید، ترافیک دستگاه را طبق ق�
 <summary><b>برای توسعه‌دهندگان: ساخت، بررسی‌ها و اجزای شخص ثالث</b></summary>
 
 - [راهنمای ساخت و جزئیات اجزای بومی](docs/DEVELOPMENT.md)
-- [بررسی‌های بیلد ۲۰۷ و پوشش تست‌ها](docs/BUILD207-VALIDATION.md)
+- [بررسی‌های بیلد ۲۰۸ و پوشش تست‌ها](docs/BUILD208-VALIDATION.md)
 - [یادداشت موتورهای بومی](docs/NATIVE-CORE.md)
 - [قالب QR Sync و انتقال اندروید](docs/QR-SYNC-ANDROID-fa.md)
 - [مجوز GPL-3.0](LICENSE)
@@ -132,3 +132,8 @@ TUN با رابط VPN اندروید، ترافیک دستگاه را طبق ق�
 ### اصلاحات بیلد ۲۰۷
 
 پینگ گروهی هم‌زمان با پنجره پیشرفت و نتیجه پایدار؛ اتصال از کمترین پینگ و تلاش برای گزینه بعدی؛ ترجمه خود عنوان سرورها با کلید روشن/خاموش؛ بسته تغییرات ۲۰۶ به ۲۰۷ و استفاده دوباره از فایل نصب دریافت‌شده. از بیلد ۲۰۷، دریافت فایل کامل به‌جای بسته تغییرات نیازمند انتخاب کاربر است.
+
+
+### بیلد۲۰۸
+
+فهرست بازیافتی، انتخاب بدون خروج از صفحه، پرچم سمت راست با حفظ عنوان، ویرایش کامل بدون قطع اتصال و دلتاهای کم‌حجم از۲۰۶ و۲۰۷. نصب بی‌تأیید به شرایط اندروید بستگی دارد. تست ترافیک واقعی روی گوشی ARM همچنان تأیید نشده است.

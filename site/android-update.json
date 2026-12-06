@@ -1,17 +1,24 @@
 {
-  "latestVersionCode": 207,
+  "latestVersionCode": 208,
   "minimumVersionCode": 207,
-  "versionName": "2.4.1",
-  "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.4.1.apk",
-  "sha256": "b1194d0fa8bccdaf20bff69b6611d0c67007962b3034d9f3732b786578a5c17f",
-  "notesFa": "پینگ گروهی با نمایش پیشرفت و نتایج؛ اتصال به‌ترتیب کمترین پینگ؛ ترجمه خود عنوان سرورها و کارت‌های جدید. ارتقای بیلد ۲۰۶ فقط بسته تغییرات را دریافت می‌کند.",
-  "notesEn": "Concurrent batch ping and visible results, connection attempts in latency order, translated server titles and revised cards. Build206 upgrades with a small changes package.",
+  "versionName": "2.4.2",
+  "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.4.2.apk",
+  "sha256": "80193db2a7d89ebaef8aca7b47e1c399fd0e1863dbc6c492f855504f362fd259",
+  "notesFa": "فرم کامل ویرایش کانفیگ بدون قطع اتصال؛ پرچم در سمت راست عنوان با حفظ نام اصلی؛ فهرست سریع و انتخاب سرور بدون برگشت به خانه. هر دو حالت پروکسی و تونل از VPN دستگاه استفاده می‌کنند. ارتقای ۲۰۷ حدود ۴۱۵ کیبی‌بایت تغییرات دریافت می‌کند. تأیید نصب یا اسکن اندروید ممکن است لازم باشد.",
+  "notesEn": "Structured profile editing without disconnecting, right-side country flags with original provider text retained, a recycled server list and selection that stays in the list. Both modes capture device traffic through VPN. Build207 downloads about415KiB of changes. Android installation or scan confirmation may still be required.",
   "deltas": [
     {
+      "fromVersionCode": 207,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-207-208.nxd",
+      "sha256": "41ca0004c4427bc932f6049767c6513223ba91b414493b6ac63b9b325a485c34",
+      "size": 425244,
+      "baseSha256": "b1194d0fa8bccdaf20bff69b6611d0c67007962b3034d9f3732b786578a5c17f"
+    },
+    {
       "fromVersionCode": 206,
-      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-206-207.nxd",
-      "sha256": "b304a91f5e324106d56acfa51202fa471d5c7ef899e5f4118ae3330e8c40fe9a",
-      "size": 412671,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-206-208.nxd",
+      "sha256": "6e340422682a17ce9bbebb2a5e74124b3269f5cc51281542571b6d60d2a3693c",
+      "size": 425243,
       "baseSha256": "51c561f494cd361596e8a620e7ae38df07e8c5ac7c4c10373dabfd3fe03af5c0"
     }
   ]

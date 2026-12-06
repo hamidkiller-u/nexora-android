@@ -1,0 +1,40 @@
+package ir.nexora.android.core;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageInstaller;
+import android.os.Build;
+import ir.nexora.android.ui.UpdateInstallReceiver;
+import java.io.*;
+
+/** System-managed self update; the OS may still require explicit confirmation. */
+public final class UpdateInstaller {
+  public static final String PREFS="update-installation",ACTION="ir.nexora.android.INSTALL_RESULT";
+  private UpdateInstaller(){}
+  public static void install(Context context,File apk,UpdatePolicy policy)throws Exception {
+    if(policy==null||policy.sha256.isEmpty()||!DeltaPatch.sha256(apk).equals(policy.sha256))throw new IOException("APK_HASH");
+    ApkUpdate.verify(context,apk,policy.latest);
+    PackageInstaller installer=context.getPackageManager().getPackageInstaller();
+    for(PackageInstaller.SessionInfo previous:installer.getMySessions())
+      if(context.getPackageName().equals(previous.getAppPackageName()))throw new IOException("INSTALL_ALREADY_RUNNING");
+    PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+    params.setAppPackageName(context.getPackageName());params.setSize(apk.length());
+    if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+    int id=installer.createSession(params);boolean committed=false;
+    try(PackageInstaller.Session session=installer.openSession(id)) {
+      try(InputStream input=new FileInputStream(apk);OutputStream output=session.openWrite("base.apk",0,apk.length())){
+        byte[] buffer=new byte[65536];int count;while((count=input.read(buffer))!=-1)output.write(buffer,0,count);session.fsync(output);
+      }
+      context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putInt("session",id).putInt("targetVersion",policy.latest).putBoolean("reopen",true).remove("pendingAction").commit();
+      Intent result=new Intent(context,UpdateInstallReceiver.class).setAction(ACTION);
+      int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
+      session.commit(PendingIntent.getBroadcast(context,id,result,flags).getIntentSender());committed=true;
+    }finally{if(!committed)installer.abandonSession(id);}
+  }
+  public static boolean resumePendingAction(Activity activity){
+    android.content.SharedPreferences prefs=activity.getSharedPreferences(PREFS,Context.MODE_PRIVATE);String encoded=prefs.getString("pendingAction","");
+    if(encoded.isEmpty())return false;
+    try{Intent action=Intent.parseUri(encoded,Intent.URI_INTENT_SCHEME);activity.startActivity(action);prefs.edit().remove("pendingAction").apply();return true;}
+    catch(Exception unavailable){return false;}
+  }
+}

@@ -23,6 +23,7 @@ public final class NexoraVpnService extends VpnService {
   public static volatile boolean searchingBest;
   private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor();
   public static volatile boolean proxyMode;
+  public static volatile String connectedProfileId="";
   private volatile String currentName = "";
   private int bestAttempts;
   public static final String STOP = "ir.nexora.android.STOP", CHANGED = "ir.nexora.android.STATE";
@@ -183,6 +184,7 @@ public final class NexoraVpnService extends VpnService {
       if (!(coreLeased = CoreRuntime.LEASE.tryAcquire())) throw new IOException("Core busy");
       CoreRuntime.initialize(this);
       nativeReady = true;
+      connectedProfileId=p.id;
       EngineRuntime.start(this, p, store.prefs);
       long deadline = SystemClock.elapsedRealtime() + 5000;
       while (!isSocksListening(store.prefs.getInt("socksPort",10808))) {
@@ -194,7 +196,7 @@ public final class NexoraVpnService extends VpnService {
 
       proxyMode = store.prefs.getString("connectionMode", "tun").equals("proxy");
       currentName = p.name;
-      if (!proxyMode) {
+      {
       Builder builder =
           new Builder()
               .setSession(p.name)
@@ -206,6 +208,7 @@ public final class NexoraVpnService extends VpnService {
       // interface.
       builder.addAddress("fd00:1:fd00:1::2", 128).addRoute("::", 0);
       builder.addDisallowedApplication(getPackageName());
+      if(proxyMode && Build.VERSION.SDK_INT>=29)builder.setHttpProxy(android.net.ProxyInfo.buildDirectProxy("127.0.0.1",store.prefs.getInt("httpPort",10809)));
       for (String pkg : store.prefs.getStringSet("excludedApps", java.util.Collections.emptySet()))
         try {
           builder.addDisallowedApplication(pkg);
@@ -234,7 +237,7 @@ public final class NexoraVpnService extends VpnService {
               () -> {
                 if (token != generation.get()) return;
                 try {
-                  if (!EngineRuntime.isRunning() || (!proxyMode && !Tunnel.isTunnelRunning()))
+                  if (!EngineRuntime.isRunning() || !Tunnel.isTunnelRunning())
                     throw new IOException("موتور اتصال متوقف شد");
                   // The recovered Xray stats API is unavailable while TUIC owns the proxy.
                   // A counter failure must not tear down an otherwise healthy VPN.
@@ -328,6 +331,7 @@ public final class NexoraVpnService extends VpnService {
       coreLeased = false;
       CoreRuntime.LEASE.release();
     }
+    connectedProfileId="";
     started = 0;
     up = 0;
     down = 0;

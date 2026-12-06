@@ -11,6 +11,14 @@ public final class CountryNames {
       new LinkedHashMap<String,String>(256,.75f,true) {
         protected boolean removeEldestEntry(Map.Entry<String,String> entry) { return size()>4096; }
       });
+  private static final Map<String,String> LABEL_CACHE=Collections.synchronizedMap(new LinkedHashMap<String,String>(256,.75f,true){
+    protected boolean removeEldestEntry(Map.Entry<String,String> entry){return size()>4096;}
+  });
+  public static String flag(String name) {
+    String code=country(name);if(code.length()!=2)return "";
+    return new String(Character.toChars(0x1F1E6+code.charAt(0)-'A'))+new String(Character.toChars(0x1F1E6+code.charAt(1)-'A'));
+  }
+  public static String withoutFlags(String name){return name.replaceAll("[\\x{1F1E6}-\\x{1F1FF}]", "").trim();}
   private static final Pattern NAME_PATTERN, CODE_PATTERN;
   static {
     List<String> names = new ArrayList<>();
@@ -74,6 +82,10 @@ public final class CountryNames {
   /** Translate the actual title; raw profile/export text is never changed. */
   public static String label(String name, boolean translate, boolean english) {
     if (!translate) return name;
+    String key=(english?"en:":"fa:")+name;String cached=LABEL_CACHE.get(key);if(cached!=null)return cached;
+    String result=translatedLabel(name,english);LABEL_CACHE.put(key,result);return result;
+  }
+  private static String translatedLabel(String name,boolean english) {
     Locale language = english ? Locale.ENGLISH : FA;
     Matcher match = NAME_PATTERN.matcher(name);
     StringBuffer translated = new StringBuffer();
@@ -92,12 +104,7 @@ public final class CountryNames {
     }
     match.appendTail(translated);
     String result = translated.toString();
-    StringBuilder clean = new StringBuilder();
-    result.codePoints().forEach(point -> {
-      boolean flag = point >= 0x1F1E6 && point <= 0x1F1FF;
-      clean.appendCodePoint(Character.getType(point) == Character.OTHER_SYMBOL && !flag ? ' ' : point);
-    });
-    result = clean.toString().replaceAll("[|•·✦]+", " ").replaceAll("\\s+", " ").trim();
+    result = result.replaceAll("\\s+", " ").trim();
     String country = country(name);
     if (!country.isEmpty()) {
       String local = new Locale("", country).getDisplayCountry(language);

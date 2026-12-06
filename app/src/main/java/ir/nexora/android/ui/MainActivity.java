@@ -38,7 +38,11 @@ public final class MainActivity extends Activity {
   private boolean favoritesOnly, pendingBest;
   private android.app.Dialog activeSheet;
   private int importCountBefore = -1;
-  private int serverLimit = 60;
+  private int serverLoadGeneration;
+  private Future<?> serverLoad;
+  private ServerListAdapter serverAdapter;
+  ConfigEditorDialog configEditor;
+  private String serverStatusKey="";
   private ProgressDialog bestProgress;
   private boolean ownsPing;
   private ProgressDialog pingProgress;
@@ -52,6 +56,14 @@ public final class MainActivity extends Activity {
   private final ExecutorService io = Executors.newFixedThreadPool(4);
   private final Handler handler = new Handler(Looper.getMainLooper());
   private boolean alive = true, registered;
+  private static java.lang.ref.WeakReference<MainActivity> foreground=new java.lang.ref.WeakReference<>(null);
+  public static boolean resumeInstallIfVisible(){MainActivity active=foreground.get();return active!=null&&!active.isFinishing()&&UpdateInstaller.resumePendingAction(active);}
+  @Override protected void onResume(){super.onResume();foreground=new java.lang.ref.WeakReference<>(this);handler.post(()->{
+    UpdateInstaller.resumePendingAction(this);
+    android.content.SharedPreferences installation=getSharedPreferences(UpdateInstaller.PREFS,MODE_PRIVATE);
+    if(installation.contains("lastStatus")){int status=installation.getInt("lastStatus",-1);installation.edit().remove("lastStatus").apply();toast(status==android.content.pm.PackageInstaller.STATUS_SUCCESS?tx("به‌روزرسانی انجام شد","Update completed"):tx("نصب به‌روزرسانی انجام نشد؛ فایل برای تلاش دوباره حفظ شده است","Update not installed; the verified file is kept for retry"));}
+  });}
+  @Override protected void onPause(){if(foreground.get()==this)foreground.clear();super.onPause();}
   private final BroadcastReceiver receiver =
       new BroadcastReceiver() {
         @Override
@@ -179,6 +191,7 @@ public final class MainActivity extends Activity {
     if (bestProgress != null) bestProgress.dismiss();
     if (pingProgress != null) pingProgress.dismiss();
     if (updateDialog != null) updateDialog.dismiss();
+    if(configEditor!=null&&configEditor.dialog!=null)configEditor.dialog.dismiss();
     io.shutdownNow();
     super.onDestroy();
   }
@@ -485,6 +498,10 @@ public final class MainActivity extends Activity {
 
   void updateStatus() {
     updateBestProgress();
+    if(page.equals("servers")&&serverAdapter!=null){
+      String key=NexoraVpnService.phase+":"+NexoraVpnService.connectedProfileId;
+      if(!key.equals(serverStatusKey)){serverStatusKey=key;serverAdapter.notifyDataSetChanged();}
+    }
     if (power == null) return;
     String phase = NexoraVpnService.phase;
     boolean connected = phase.equals("connected"),
@@ -557,7 +574,6 @@ public final class MainActivity extends Activity {
       importDialog("");
       return;
     }
-    if (store.prefs.getString("connectionMode", "tun").equals("proxy")) { startVpn(); return; }
     Intent consent = VpnService.prepare(this);
     if (consent != null) startActivityForResult(consent, 10);
     else startVpn();
@@ -833,22 +849,17 @@ public final class MainActivity extends Activity {
     search.setSingleLine(true);
     body.addView(search);
     gap(body, 12);
-    ScrollView scroll = new ScrollView(this);
-    scroll.setFillViewport(true);
     LinearLayout list = column();
     serverList = list;
-    scroll.addView(list);
-    body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+    body.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
     Runnable fill = () -> { serverQuery = search.getText().toString(); fillServers(list, serverQuery); };
-    serverLimit = 60;
     fill.run();
     search.addTextChangedListener(
         new android.text.TextWatcher() {
           public void beforeTextChanged(CharSequence s, int st, int count, int after) {}
 
           public void onTextChanged(CharSequence s, int start, int before, int count) {
-            serverLimit = 60;
-            handler.removeCallbacks(fill);
+                    handler.removeCallbacks(fill);
             handler.postDelayed(fill, 180);
           }
 
@@ -857,86 +868,39 @@ public final class MainActivity extends Activity {
   }
 
   void fillServers(LinearLayout list, String query) {
-    list.removeAllViews();
-    Profile selected = store.selected();
-    java.util.List<Profile> all = store.snapshot();
-    all.sort(Comparator.comparingInt((Profile p) -> p.pingStatus > 0 ? p.pingStatus : Integer.MAX_VALUE).thenComparing(p -> p.name));
-    int matches = 0;
-    String layout = store.prefs.getString("serverLayout", "detail");
-    LinearLayout gridRow = null;
-    for (Profile p : all) {
-      if ((!serverGroup.equals("all") && !p.group.equals(serverGroup))
-          || (favoritesOnly && !p.favorite)) continue;
-      if (!query.trim().isEmpty()
-          && !(p.name + " " + displayName(p) + " " + p.protocol)
-              .toLowerCase(Locale.ROOT)
-              .contains(query.toLowerCase(Locale.ROOT))) continue;
-      matches++;
-      if (matches > serverLimit) continue;
-      LinearLayout card = card();
-      boolean chosen = selected != null && selected.id.equals(p.id);
-      boolean connected = chosen && NexoraVpnService.phase.equals("connected");
-      card.setPadding(dp(12), dp(layout.equals("compact") ? 6 : 14), dp(12), dp(layout.equals("compact") ? 6 : 14));
-      if (chosen) {
-        GradientDrawable border = shape(connected ? (palette.light ? 0xFFE0EFE6 : 0xFF123A2B) : palette.tint(.15f), 16);
-        border.setStroke(dp(2), connected ? GREEN : GOLD); card.setBackground(border);
-      }
-      LinearLayout row = row();
-      LinearLayout info = column();
-      TextView title = text(displayName(p), layout.equals("readable") ? 20 : 15, INK, true);
-      right(title);
-      title.setMaxLines(layout.equals("compact") ? 1 : layout.equals("readable") ? 3 : 2);
-      if(layout.equals("readable")) card.setMinimumHeight(dp(112));
-      title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      info.addView(title);
-      TextView subtitle=text(p.protocol.toUpperCase(Locale.ROOT) + (connected ? tx("  ·  متصل", "  ·  Connected") : ""),12,connected?GREEN:MUTED,false);right(subtitle);info.addView(subtitle);
-      weighted(row, info);
-      card.addView(row);
-      LinearLayout badges=row();badges.setGravity(Gravity.CENTER_VERTICAL);gap(card,4);
-      TextView favorite=cardIcon(p.favorite?"★":"☆",tx("علاقه‌مندی ", "Favorite ")+p.name,()->{
-        p.favorite=!p.favorite;try{store.save();}catch(Exception error){toast(tx("ذخیره نشد", "Could not save"));}fillServers(list,query);
-      });badges.addView(favorite,new LinearLayout.LayoutParams(dp(layout.equals("grid")?28:36),dp(44)));
-      TextView edit=cardIcon("✎",tx("ویرایش ", "Edit ")+p.name,()->editConfig(p));
-      badges.addView(edit,new LinearLayout.LayoutParams(dp(layout.equals("grid")?28:36),dp(44)));
-      TextView more=cardIcon("⋮",tx("گزینه‌های ", "Options for ")+p.name,()->profileOptions(p));
-      if (!layout.equals("grid")) badges.addView(more,new LinearLayout.LayoutParams(dp(28),dp(44)));
-      else card.setOnLongClickListener(v->{profileOptions(p);return true;});
-      badges.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-      TextView latency=actionButton(pingLabel(p),()->pingProfile(p));latency.setTextDirection(View.TEXT_DIRECTION_LTR);
-      latency.setTextSize(12);latency.setPadding(dp(8),dp(5),dp(8),dp(5));
-      latency.setTextColor(p.pingStatus>0?GOLD:MUTED);latency.setContentDescription(tx("تست پینگ ", "Test ping ")+p.name);
-      badges.addView(latency,new LinearLayout.LayoutParams(-2,-2));
-      card.addView(badges);
-      card.setOnClickListener(
-          v -> {
-            store.select(p);
-            page = "home";
-            render();
-          });
-      if (layout.equals("grid")) {
-        if ((matches - 1) % 2 == 0) { gridRow = row(); gridRow.setGravity(Gravity.TOP); list.addView(gridRow); gap(list, 8); }
-        LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, -2, 1); cell.setMargins(dp(3), 0, dp(3), 0);
-        gridRow.addView(card, cell);
-      } else { list.addView(card); gap(list, 9); }
+    if(!(list.getTag() instanceof ServerListAdapter)) {
+      list.removeAllViews();serverAdapter=new ServerListAdapter(this,store.prefs.getString("serverLayout","detail"));list.setTag(serverAdapter);
+      ListView virtual=new ListView(this);virtual.setDivider(null);virtual.setCacheColorHint(android.graphics.Color.TRANSPARENT);virtual.setClipToPadding(false);virtual.setItemsCanFocus(true);virtual.setAdapter(serverAdapter);
+      TextView empty=text(tx("در حال آماده‌سازی فهرست…","Preparing server list…"),15,MUTED,false);empty.setGravity(Gravity.CENTER);list.addView(empty,new LinearLayout.LayoutParams(-1,-2));virtual.setEmptyView(empty);list.addView(virtual,new LinearLayout.LayoutParams(-1,0,1));
     }
-    if (matches > serverLimit) {
-      final int total = matches;
-      list.addView(actionButton(tx("نمایش بیشتر", "Show more") + " (" + Math.min(serverLimit, total) + "/" + total + ")", () -> { serverLimit += 60; fillServers(list, query); }));
-    }
-    if(layout.equals("grid") && Math.min(matches,serverLimit)%2==1 && gridRow!=null) gridRow.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-    if (matches == 0) {
-      TextView empty =
-          text(
-              all.isEmpty()
-                  ? tx("هنوز سروری اضافه نکرده‌اید\nلینک اشتراک یا کانفیگ را وارد کنید", "No servers yet\nAdd a subscription link or profile")
-                  : Language.t("سروری با این نام پیدا نشد"),
-              16,
-              MUTED,
-              false);
-      empty.setGravity(Gravity.CENTER);
-      empty.setPadding(dp(12), dp(50), dp(12), dp(50));
-      list.addView(empty);
-    }
+    final ServerListAdapter adapter=(ServerListAdapter)list.getTag();final int generation=++serverLoadGeneration;
+    final String group=serverGroup;final boolean favorites=favoritesOnly,translate=store.prefs.getBoolean("translateNames",true),english=Language.english;
+    if(serverLoad!=null)serverLoad.cancel(false);
+    serverLoad=io.submit(()->{
+      java.util.List<Profile> found=ServerListQuery.select(store.snapshot(),group,favorites,query,translate,english);
+      ui(()->{
+        if(generation!=serverLoadGeneration||serverList!=list||!page.equals("servers"))return;
+        ((TextView)list.getChildAt(0)).setText(tx("سروری با این فیلتر پیدا نشد؛ سرور اضافه کنید یا فیلتر را تغییر دهید","No matching server; add a profile or change the filter"));
+        adapter.submit(found);
+      });
+    });
+  }
+
+  int serverCardBackground(boolean connected){return connected?(palette.light?0xFFE0EFE6:0xFF123A2B):CARD;}
+  Profile selectedProfile(){return store.selected();}
+  void selectServer(Profile p){store.select(p);if(serverAdapter!=null)serverAdapter.notifyDataSetChanged();}
+  void toggleFavorite(Profile p){
+    p.favorite=!p.favorite;if(favoritesOnly&&serverList!=null)fillServers(serverList,serverQuery);else if(serverAdapter!=null)serverAdapter.notifyDataSetChanged();
+    io.execute(()->{try{store.save();}catch(Exception error){ui(()->toast(tx("ذخیره نشد","Could not save")));}});
+  }
+  void saveEditedProfile(Profile original,Profile next,Runnable success,Runnable failure){
+    io.execute(()->{
+      try{store.replaceProfile(original,next);
+        if(original.id.equals(NexoraVpnService.connectedProfileId))NexoraVpnService.connectedProfileId=next.id;
+        QuickPing.RESULTS.remove(original.id);
+        ui(()->{success.run();if(page.equals("servers")&&serverList!=null)fillServers(serverList,serverQuery);toast(tx("ذخیره شد؛ تغییرات در اتصال بعدی اعمال می‌شوند","Saved; changes apply on the next connection"));});
+      }catch(Exception error){ui(()->{failure.run();toast(tx("ذخیره نشد؛ ممکن است سرور حذف یا تغییر کرده باشد","Not saved; the profile may have changed or been removed"));});}
+    });
   }
 
   TextView cardIcon(String glyph, String description, Runnable action) {
@@ -1006,29 +970,7 @@ public final class MainActivity extends Activity {
     }
   }
 
-  void editConfig(Profile p) {
-                    if (running()) {
-                      toast(Language.t("ابتدا اتصال را قطع کنید"));
-                      return;
-                    }
-                    editText(
-                        Language.t("ویرایش کانفیگ"),
-                        p.raw,
-                        true,
-                        s -> {
-                          Profile next = ExternalProfiles.parseOrV2Ray(s);
-                          next.name = p.name;
-                          next.favorite = p.favorite;
-                          next.assignGroup(p.group);
-                          synchronized (store) {
-                            store.profiles.remove(p);
-                            store.profiles.add(next);
-                            store.select(next);
-                            store.save();
-                          }
-                          render();
-                        });
-  }
+  void editConfig(Profile p) {configEditor=new ConfigEditorDialog(this,p);configEditor.show();}
 
   void profileOptions(Profile p) {
     String[] options = {
@@ -1047,9 +989,7 @@ public final class MainActivity extends Activity {
               try {
                 switch (w) {
                   case 0:
-                    p.favorite = !p.favorite;
-                    store.save();
-                    render();
+                    toggleFavorite(p);
                     break;
                   case 1:
                     editText(
@@ -1057,9 +997,8 @@ public final class MainActivity extends Activity {
                         p.name,
                         false,
                         s -> {
-                          p.name = s;
-                          store.save();
-                          render();
+                          Profile renamed=ExternalProfiles.parseOrV2Ray(p.raw);renamed.name=s;
+                          saveEditedProfile(p,renamed,()->{},()->{});
                         });
                     break;
                   case 2:
@@ -1081,8 +1020,7 @@ public final class MainActivity extends Activity {
                         Language.t("این سرور حذف شود؟"),
                         () -> {
                           try {
-                            store.remove(p);
-                            render();
+                            io.execute(()->{try{store.remove(p);ui(()->{if(page.equals("servers")&&serverList!=null)fillServers(serverList,serverQuery);});}catch(Exception error){ui(()->toast(tx("ذخیره نشد","Could not save")));}});
                           } catch (Exception e) {
                             toast(Language.t("ذخیره نشد"));
                           }
@@ -1519,9 +1457,8 @@ public final class MainActivity extends Activity {
   }
 
   void connectionMode() {
-    if(running()) { toast(tx("برای تغییر حالت ابتدا اتصال را قطع کن", "Disconnect before changing mode"));return; }
-    choice(tx("حالت اتصال", "Connection mode"), new String[]{tx("TUN / VPN · کل دستگاه", "TUN / VPN · entire device"),tx("پروکسی محلی · SOCKS5 و HTTP", "Local proxy · SOCKS5 and HTTP")}, index -> {
-      store.prefs.edit().putString("connectionMode",index==0?"tun":"proxy").apply();render();
+    choice(tx("حالت اتصال", "Connection mode"), new String[]{tx("TUN / VPN · کل دستگاه", "TUN / VPN · entire device"),tx("پروکسی + VPN · ترافیک دستگاه و پورت محلی", "Proxy + VPN · device traffic and local ports")}, index -> {
+      store.prefs.edit().putString("connectionMode",index==0?"tun":"proxy").apply();render();if(running())toast(tx("حالت انتخاب‌شده در اتصال بعدی اعمال می‌شود","The selected mode applies on the next connection"));
     });
   }
 
@@ -1732,7 +1669,7 @@ public final class MainActivity extends Activity {
     body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     if (settingsCategory.isEmpty()) {
       section(list, tx("اتصال و شبکه", "Connection & network"));
-      setting(list, tx("حالت اتصال", "Connection mode"), tx("TUN / VPN یا پروکسی محلی", "TUN / VPN or local proxy"), () -> openSettings("connection"));
+      setting(list, tx("حالت اتصال", "Connection mode"), tx("TUN یا پروکسی همراه VPN", "TUN or proxy with VPN"), () -> openSettings("connection"));
       setting(list, tx("مسیریابی و DNS", "Routing & DNS"), tx("برنامه‌ها، دامنه‌ها و فیلترها", "Apps, domains and filters"), () -> openSettings("routing"));
       setting(list, tx("اشتراک‌ها و فایل‌ها", "Subscriptions & files"), tx("مدیریت و تازه‌سازی اشتراک‌ها", "Manage and refresh subscriptions"), () -> openSettings("subscriptions"));
       section(list, tx("برنامه", "Application"));
@@ -1779,7 +1716,7 @@ public final class MainActivity extends Activity {
       case "connection":
         setting(list, tx("حالت اتصال", "Connection mode"),
             store.prefs.getString("connectionMode", "tun").equals("proxy")
-                ? tx("پروکسی محلی · فقط برنامه‌های دارای تنظیم پروکسی", "Local proxy · only apps configured to use it")
+                ? tx("پروکسی + VPN · ترافیک دستگاه", "Proxy + VPN · device traffic")
                 : tx("TUN / VPN · ترافیک کل دستگاه", "TUN / VPN · device traffic"), this::connectionMode);
         setting(list, tx("پورت‌های پروکسی", "Proxy ports"), "SOCKS5 / HTTP", () -> openSettings("ports"));
         setting(list, tx("تنظیمات پیشنهادی", "Recommended settings"),
@@ -2370,15 +2307,23 @@ public final class MainActivity extends Activity {
 
   void installUpdate() {
     if(pendingApk==null || !pendingApk.isFile())return;
+    android.content.SharedPreferences installation=getSharedPreferences(UpdateInstaller.PREFS,MODE_PRIVATE);
+    if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!installation.getBoolean("notificationAsked",false)){
+      installation.edit().putBoolean("notificationAsked",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},208);return;
+    }
     if(Build.VERSION.SDK_INT>=26 && !getPackageManager().canRequestPackageInstalls()) {
       new AlertDialog.Builder(this).setTitle(tx("اجازه نصب به‌روزرسانی", "Allow app updates"))
-        .setMessage(tx("اجازه نصب برای Nexora را فعال کنید؛ با بازگشت به برنامه، نصب‌کننده باز می‌شود.", "Allow Nexora to install updates; the installer opens when you return."))
+        .setMessage(tx("اجازه نصب برای Nexora را فعال کنید؛ با بازگشت به برنامه، به‌روزرسانی ادامه پیدا می‌کند.", "Allow Nexora to install updates; the update continues when you return."))
         .setPositiveButton(tx("تنظیمات", "Settings"),(d,w)->startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:"+getPackageName())),30))
         .setNegativeButton(tx("بعداً", "Later"),null).show();return;
     }
-    Intent install=new Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse("content://"+getPackageName()+".profiles/Nexora-update.apk"),"application/vnd.android.package-archive")
-      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-    try {startActivity(install);}catch(ActivityNotFoundException error){toast(tx("نصب‌کننده اندروید در دسترس نیست", "Android installer is unavailable"));}
+    File apk=pendingApk;UpdatePolicy policy=updatePolicy;
+    ProgressDialog applying=new ProgressDialog(this);applying.setMessage(tx("در حال اعمال به‌روزرسانی…","Applying update…"));applying.setCancelable(false);applying.show();
+    io.execute(()->{try{UpdateInstaller.install(this,apk,policy);ui(applying::dismiss);}catch(Exception error){ui(()->{applying.dismiss();toast(tx("نصب شروع نشد؛ فایل برای تلاش دوباره محفوظ است","Installation could not start; the verified file is kept for retry"));});}});
+  }
+
+  @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){
+    super.onRequestPermissionsResult(request,permissions,grants);if(request==208)installUpdate();
   }
 
   void checkUpdates(boolean manual) {

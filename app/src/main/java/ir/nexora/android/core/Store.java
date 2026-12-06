@@ -160,6 +160,18 @@ public final class Store {
     save();
   }
 
+  public synchronized void replaceProfile(Profile original,Profile next) throws Exception {
+    int index=-1;for(int i=0;i<profiles.size();i++)if(profiles.get(i).id.equals(original.id)){index=i;break;}
+    if(index<0)throw new IllegalStateException("PROFILE_CHANGED");
+    Profile existing=profiles.get(index);Profile selected=selected();boolean wasSelected=selected!=null&&selected.id.equals(existing.id);
+    next.assignGroup(existing.group);next.favorite=existing.favorite;
+    for(int i=0;i<profiles.size();i++)if(i!=index&&profiles.get(i).id.equals(next.id))throw new IllegalArgumentException("DUPLICATE_PROFILE");
+    if(next.raw.equals(existing.raw)){next.latency=existing.latency;next.pingStatus=existing.pingStatus;next.pingAt=existing.pingAt;}
+    profiles.set(index,next);
+    try{save();}catch(Exception error){profiles.set(index,existing);throw error;}
+    if(wasSelected)select(next);
+  }
+
   public synchronized void remove(Profile p) throws Exception {
     profiles.remove(p);
     save();

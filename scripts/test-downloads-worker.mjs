@@ -6,7 +6,7 @@ const bytes=new TextEncoder().encode('abcdefghij');
 let ignoreRange=false,checks=0;
 const assets={fetch:async request=>{
   const path=new URL(request.url).pathname;
-  if(path.endsWith('manifest.json'))return Response.json({name:'fixture',size:10,sha256:'fixture-hash',build:path.includes('-206-')?206:207,parts:[{name:'one.bin',size:4},{name:'two.bin',size:6}]});
+  if(path.endsWith('manifest.json'))return Response.json({name:'fixture',size:10,sha256:'fixture-hash',build:Number(path.match(/-(206|207|208)-manifest/)?.[1]??208),parts:[{name:'one.bin',size:4},{name:'two.bin',size:6}]});
   const part=path.endsWith('one.bin')?bytes.slice(0,4):bytes.slice(4);
   const range=request.headers.get('Range');
   if(range&&!ignoreRange){const [a,b]=range.slice(6).split('-').map(Number);return new Response(part.slice(a,b+1),{status:206});}
@@ -14,6 +14,10 @@ const assets={fetch:async request=>{
 }};
 for(const mode of [false,true]){ignoreRange=mode;
   for(const [path,build,mime] of [
+    ['/downloads/Nexora-Android-2.4.2.apk',208,'application/vnd.android.package-archive'],
+    ['/downloads/Nexora-2.4.2-build208-source.zip',208,'application/zip'],
+    ['/downloads/Nexora-delta-207-208.nxd',208,'application/octet-stream'],
+    ['/downloads/Nexora-delta-206-208.nxd',208,'application/octet-stream'],
     ['/downloads/Nexora-Android-2.4.1.apk',207,'application/vnd.android.package-archive'],
     ['/downloads/Nexora-2.4.1-build207-source.zip',207,'application/zip'],
     ['/downloads/Nexora-delta-206-207.nxd',207,'application/octet-stream'],

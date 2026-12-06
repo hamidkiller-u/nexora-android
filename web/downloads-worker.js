@@ -1,4 +1,4 @@
-const APK = "/downloads/Nexora-Android-2.4.1.apk";
+const APK = "/downloads/Nexora-Android-2.4.2.apk";
 const LEGACY_APK = "/downloads/Nexora-Android-2.1.0-preview.apk";
 
 async function download(request, env, manifestPath = "/downloads/apk-manifest.json", contentType = "application/vnd.android.package-archive") {
@@ -86,10 +86,17 @@ export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if ((path === APK || path === LEGACY_APK) && (request.method === "GET" || request.method === "HEAD")) return download(request,env);
-    if (path === "/downloads/Nexora-2.4.1-build207-source.zip" && (request.method === "GET" || request.method === "HEAD"))
+    if (path === "/downloads/Nexora-2.4.2-build208-source.zip" && (request.method === "GET" || request.method === "HEAD"))
       return download(request, env, "/downloads/source-manifest.json", "application/zip");
-    if (/^\/downloads\/Nexora-delta-\d+-207\.nxd$/.test(path) && (request.method === "GET" || request.method === "HEAD"))
-      return download(request,env,"/downloads/delta-manifest.json","application/octet-stream");
+    const delta208 = /^\/downloads\/Nexora-delta-(206|207)-208\.nxd$/.exec(path);
+    if (delta208 && (request.method === "GET" || request.method === "HEAD"))
+      return download(request,env,"/downloads/delta-"+delta208[1]+"-208-manifest.json","application/octet-stream");
+    if ((request.method === "GET" || request.method === "HEAD") && path === "/downloads/Nexora-Android-2.4.1.apk")
+      return download(request,env,"/downloads/apk-207-manifest.json");
+    if ((request.method === "GET" || request.method === "HEAD") && path === "/downloads/Nexora-2.4.1-build207-source.zip")
+      return download(request,env,"/downloads/source-207-manifest.json","application/zip");
+    if ((request.method === "GET" || request.method === "HEAD") && path === "/downloads/Nexora-delta-206-207.nxd")
+      return download(request,env,"/downloads/delta-207-manifest.json","application/octet-stream");
     if ((request.method === "GET" || request.method === "HEAD") && path === "/downloads/Nexora-Android-2.4.0.apk")
       return download(request,env,"/downloads/apk-206-manifest.json");
     if ((request.method === "GET" || request.method === "HEAD") && path === "/downloads/Nexora-2.4.0-build206-source.zip")
