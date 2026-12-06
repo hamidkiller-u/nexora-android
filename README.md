@@ -70,7 +70,7 @@ Prepare a deployable directory including the signed Android APK:
 ./scripts/prepare-site.ps1 -ApkPath 'app/build/outputs/apk/release/app-release.apk' -Destination '../Nexora-Website'
 ```
 
-Serve that directory on any static web host. The download works at `downloads/Nexora-Android-2.1.0-preview.apk`. The site at `https://hamidgogoli.ir` uses the single `nexora` Cloudflare Worker and serves both platform sections and public Android downloads. Deploy with `wrangler deploy --config web/wrangler.jsonc` after preparing the site download directory. Publishing this private repository alone does **not** publish the website. Private GitHub release assets require GitHub authentication. The display phone is an illustrative rendering, with clearly labeled sample data, rather than a claim about a live connection.
+Serve that directory on any static web host. The download works at `downloads/Nexora-Android-2.1.0-preview.apk`. The site at `https://hamidgogoli.ir` uses the single `nexora` Cloudflare Worker and serves both platform sections and public Android downloads. The production `nexora` Worker also serves the independently maintained Windows site. Do not deploy this Android snapshot over that shared Worker. Android download handlers and assets must be merged with the current production modules before a coordinated site deployment. Publishing this private repository alone does **not** publish the website. Private GitHub release assets require GitHub authentication. The display phone is an illustrative rendering, with clearly labeled sample data, rather than a claim about a live connection.
 
 ## Source ownership and native dependency
 
@@ -102,3 +102,7 @@ The native engines run in separate Android processes: the VPN/main process owns 
 - Automatic subscription refresh defaults on and uses a persisted Android JobScheduler job plus on-open checks. Android controls background job timing.
 - The foreground notification is ongoing, not auto-cancelled, and re-posted on dismissal while the service is active. Android still controls system notification permissions and visibility.
 - Validation: 57 unit tests, 14 emulator regression checks, debug lint and signed release build. The release certificate matches build 203. Real ARM VPN connectivity requires an ARM device and working provider credentials; it was not asserted by the x86 emulator tests.
+
+### Worker download follow-up
+
+Workers Assets can ignore `Range` and return status 200 with a complete static part. The Android download handler now slices that stream explicitly while also accepting proper 206 responses. Both paths pass 37 download checks. This change is confined to the Android repository; standalone redeployment over the shared production site is disabled by the documented workflow.

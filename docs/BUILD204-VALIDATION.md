@@ -7,3 +7,5 @@
 - Emulator architecture: x86_64. It does not validate the ARM native VPN data path. No working user server credentials or physical ARM device were available in this session.
 - Notification dismissal policy and background job execution remain controlled by the Android OS.
 - Production Windows download card was preserved byte-for-byte. No Windows repository or separate Windows worker was modified.
+
+Android Worker follow-up: 37 range/HEAD/full-file tests cover Assets responses that honor or ignore Range. A complete production APK download is verified against the signed local artifact after deployment.
