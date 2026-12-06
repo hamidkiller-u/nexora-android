@@ -3,15 +3,15 @@
   "minimumVersionCode": 207,
   "versionName": "2.4.1",
   "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.4.1.apk",
-  "sha256": "5e0c02245bee49477714c33ad343e636f0d8918bc7fec1781a1f1ab6ce40c70f",
+  "sha256": "b1194d0fa8bccdaf20bff69b6611d0c67007962b3034d9f3732b786578a5c17f",
   "notesFa": "پینگ گروهی با نمایش پیشرفت و نتایج؛ اتصال به‌ترتیب کمترین پینگ؛ ترجمه خود عنوان سرورها و کارت‌های جدید. ارتقای بیلد ۲۰۶ فقط بسته تغییرات را دریافت می‌کند.",
   "notesEn": "Concurrent batch ping and visible results, connection attempts in latency order, translated server titles and revised cards. Build206 upgrades with a small changes package.",
   "deltas": [
     {
       "fromVersionCode": 206,
       "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-206-207.nxd",
-      "sha256": "39f82e74b49f7ed9d65e7dc17aa8286a04fee54f944c57daa10d3e8caebc1775",
-      "size": 412516,
+      "sha256": "b304a91f5e324106d56acfa51202fa471d5c7ef899e5f4118ae3330e8c40fe9a",
+      "size": 412671,
       "baseSha256": "51c561f494cd361596e8a620e7ae38df07e8c5ac7c4c10373dabfd3fe03af5c0"
     }
   ]

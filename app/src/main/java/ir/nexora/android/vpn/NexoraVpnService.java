@@ -19,6 +19,7 @@ public final class NexoraVpnService extends VpnService {
   public static final String BEST = "ir.nexora.android.BEST";
   private boolean coreLeased;
   private boolean bestMode;
+  private volatile boolean attemptExpired;
   public static volatile boolean searchingBest;
   private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor();
   public static volatile boolean proxyMode;
@@ -84,6 +85,7 @@ public final class NexoraVpnService extends VpnService {
   }
 
   private void connect(int token) {
+    ScheduledFuture<?> searchLimit = null;
     try {
       cleanup();
       Store store = Store.get(this);
@@ -109,6 +111,13 @@ public final class NexoraVpnService extends VpnService {
         candidates.add(selected);
       }
       long searchDeadline = SystemClock.elapsedRealtime() + 90_000;
+      Thread connectionThread = Thread.currentThread();
+      searchLimit = watchdog.schedule(() -> {
+        if (phase.equals("connecting") && generation.compareAndSet(token, token + 1)) {
+          state("error", Language.tr("زمان جستجوی اتصال تمام شد؛ دوباره تلاش کنید", "Connection search timed out; please retry"));
+          connectionThread.interrupt();
+        }
+      }, 90, TimeUnit.SECONDS);
       Throwable last = new IOException("No working server");
       for (int index = 0; index < candidates.size(); index++) {
         if (cancelled(token)) return;
@@ -118,11 +127,11 @@ public final class NexoraVpnService extends VpnService {
         bestAttempts = index + 1;
         String name = CountryNames.label(p.name, store.prefs.getBoolean("translateNames", true), Language.english);
         state("connecting", Language.tr("تلاش اتصال ", "Connecting ") + bestAttempts + " / " + candidates.size() + " · " + name);
-        Thread connectionThread = Thread.currentThread();
+        attemptExpired = false;
+        java.util.concurrent.atomic.AtomicBoolean waiting = new java.util.concurrent.atomic.AtomicBoolean(true);
         ScheduledFuture<?> limit = watchdog.schedule(() -> {
-          if (phase.equals("connecting") && generation.compareAndSet(token, token + 1)) {
-            searchingBest = false;
-            state("error", Language.tr("زمان اتصال تمام شد؛ دوباره تلاش کنید", "Connection timed out; please retry"));
+          if (phase.equals("connecting") && token == generation.get() && waiting.compareAndSet(true, false)) {
+            attemptExpired = true;
             connectionThread.interrupt();
           }
         }, Math.min(25_000, Math.max(1, searchDeadline - SystemClock.elapsedRealtime())), TimeUnit.MILLISECONDS);
@@ -133,7 +142,12 @@ public final class NexoraVpnService extends VpnService {
           last = failure;
           cleanup();
           if (!bestMode || failure instanceof LinkageError || "ARM_REQUIRED".equals(failure.getMessage()) || "Core busy".equals(failure.getMessage())) break;
-        } finally { limit.cancel(false); }
+        } finally {
+          waiting.set(false);
+          limit.cancel(false);
+          attemptExpired = false;
+          Thread.interrupted();
+        }
       }
       throw last;
     } catch (Throwable e) {
@@ -158,6 +172,7 @@ public final class NexoraVpnService extends VpnService {
         finish();
       }
     } finally {
+      if (searchLimit != null) searchLimit.cancel(false);
       Thread.interrupted();
       if (phase.equals("error") && token != generation.get()) finish();
     }
@@ -247,8 +262,11 @@ public final class NexoraVpnService extends VpnService {
               TimeUnit.SECONDS);
   }
 
-  private boolean cancelled(int token) {
-    if (token == generation.get()) return false;
+  private boolean cancelled(int token) throws SocketTimeoutException {
+    if (token == generation.get()) {
+      if (attemptExpired) throw new SocketTimeoutException("Connection attempt timed out");
+      return false;
+    }
     cleanup();
     return true;
   }
