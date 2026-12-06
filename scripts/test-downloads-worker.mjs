@@ -34,4 +34,16 @@ for(const mode of [false,true]){ignoreRange=mode;
     r=await fetch({headers:{'If-None-Match':'"fixture-hash"'}});assert.equal(r.status,304);checks++;
   }
 }
+// A failed asset must fail the response body rather than complete as a short APK.
+for (const failure of ['unavailable', 'wrong-length', 'broken-stream']) {
+  const failingAssets = {fetch: async request => {
+    if (new URL(request.url).pathname.endsWith('manifest.json')) return assets.fetch(request);
+    if (failure === 'unavailable') return new Response('Unavailable', {status: 503});
+    if (failure === 'wrong-length') return new Response('abc', {headers: {'Content-Length': '3'}});
+    return new Response(new ReadableStream({start(controller) {controller.error(new Error('Transfer interrupted'));}}));
+  }};
+  const response = await worker.fetch(new Request('https://nexora.test/downloads/Nexora-Android-2.4.2.apk'), {ASSETS: failingAssets});
+  await assert.rejects(response.arrayBuffer());
+  checks++;
+}
 console.log('PASS',checks,'versioned APK/source/delta download checks');

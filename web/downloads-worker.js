@@ -40,6 +40,27 @@ async function download(request, env, manifestPath = "/downloads/apk-manifest.js
       selected.push({name:part.name,start:Math.max(0,start-offset),end:Math.min(part.size-1,end-offset)});
     offset += part.size;
   }
+  // Pipe complete assets through the runtime's native streams. Pulling every
+  // APK chunk through JavaScript can exhaust a Worker's CPU budget mid-download.
+  // FixedLengthStream also prevents a truncated file from appearing complete.
+  if (start === 0 && end === manifest.size - 1) {
+    const output = typeof FixedLengthStream === "function"
+      ? new FixedLengthStream(manifest.size) : new TransformStream();
+    const transfer = async () => {
+      try {
+        for (const part of manifest.parts) {
+          const response = await env.ASSETS.fetch(new Request(new URL("/downloads/" + part.name, request.url)));
+          if (!response.ok || !response.body) throw new Error("Download part unavailable");
+          const size = response.headers.get("Content-Length");
+          if (size !== null && Number(size) !== part.size) throw new Error("Incomplete download part");
+          await response.body.pipeTo(output.writable, {preventClose: true});
+        }
+        await output.writable.getWriter().close();
+      } catch (error) { await output.writable.abort(error); }
+    };
+    void transfer();
+    return new Response(output.readable, {status, headers});
+  }
   let index = 0, reader, skip = 0, remaining = 0;
   const stream = new ReadableStream({
     async pull(controller) {
