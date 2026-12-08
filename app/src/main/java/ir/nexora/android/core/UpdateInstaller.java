@@ -19,7 +19,8 @@ public final class UpdateInstaller {
       if(context.getPackageName().equals(previous.getAppPackageName()))throw new IOException("INSTALL_ALREADY_RUNNING");
     PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
     params.setAppPackageName(context.getPackageName());params.setSize(apk.length());
-    if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+    if(Build.VERSION.SDK_INT>=33)params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE);
+    if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
     int id=installer.createSession(params);boolean committed=false;
     try(PackageInstaller.Session session=installer.openSession(id)) {
       try(InputStream input=new FileInputStream(apk);OutputStream output=session.openWrite("base.apk",0,apk.length())){

@@ -4,4 +4,5 @@
   <instrumentation android:name="ir.nexora.android.ui.Regression209Runner" android:targetPackage="ir.nexora.android.debug" />
   <instrumentation android:name="ir.nexora.android.ui.Subscription209Runner" android:targetPackage="ir.nexora.android.debug" />
   <instrumentation android:name="ir.nexora.android.ui.Installer208Runner" android:targetPackage="ir.nexora.android.debug" />
+  <instrumentation android:name="ir.nexora.android.ui.UpdateGate210Runner" android:targetPackage="ir.nexora.android.debug" />
 </manifest>

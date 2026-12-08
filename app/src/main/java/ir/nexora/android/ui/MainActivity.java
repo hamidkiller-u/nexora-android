@@ -59,6 +59,7 @@ public final class MainActivity extends Activity {
   private static java.lang.ref.WeakReference<MainActivity> foreground=new java.lang.ref.WeakReference<>(null);
   public static boolean resumeInstallIfVisible(){MainActivity active=foreground.get();return active!=null&&!active.isFinishing()&&UpdateInstaller.resumePendingAction(active);}
   @Override protected void onResume(){super.onResume();foreground=new java.lang.ref.WeakReference<>(this);handler.post(()->{
+    if (store != null && updateRequired()) render();
     UpdateInstaller.resumePendingAction(this);
     android.content.SharedPreferences installation=getSharedPreferences(UpdateInstaller.PREFS,MODE_PRIVATE);
     if(installation.contains("lastStatus")){int status=installation.getInt("lastStatus",-1);installation.edit().remove("lastStatus").apply();toast(status==android.content.pm.PackageInstaller.STATUS_SUCCESS?tx("به‌روزرسانی انجام شد","Update completed"):tx("نصب به‌روزرسانی انجام نشد؛ فایل برای تلاش دوباره حفظ شده است","Update not installed; the verified file is kept for retry"));}
@@ -107,7 +108,7 @@ public final class MainActivity extends Activity {
     if (state != null) page = state.getString("page", "home");
     Language.load(this);
     render();
-    if (!store.prefs.contains("language")) handler.post(this::chooseLanguage);
+    if (!store.prefs.contains("language") && !updateRequired()) handler.post(this::chooseLanguage);
     else handleIntent(getIntent());
     handler.post(() -> checkUpdates(false));
     handler.post(ticker);
@@ -138,6 +139,7 @@ public final class MainActivity extends Activity {
 
   private void handleIntent(Intent i) {
     if (i == null) return;
+    if (updateRequired()) { render(); return; }
     String data = i.getDataString();
     if (Intent.ACTION_SEND.equals(i.getAction())) data = i.getStringExtra(Intent.EXTRA_TEXT);
     if (Intent.ACTION_SEND.equals(i.getAction()) && i.hasExtra(Intent.EXTRA_STREAM)) {
@@ -285,6 +287,8 @@ public final class MainActivity extends Activity {
   void render() {
     if (store == null) return;
     applyPalette();
+    if (updateRequired()) { renderUpdateGate(); return; }
+    updateGateVisible=false;
     power = null;
     stateLabel = null;
     detailLabel = null;
@@ -610,6 +614,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (updateRequired() && request != 30) { render(); return; }
     if(request==30) { if(Build.VERSION.SDK_INT<26 || getPackageManager().canRequestPackageInstalls())installUpdate(); return; }
     if (request == 14 && result == RESULT_OK) { importComplete(); return; }
     if (result != RESULT_OK) {
@@ -2342,12 +2347,13 @@ public final class MainActivity extends Activity {
         () -> {
           try {
             UpdatePolicy policy = UpdatePolicy.fetch();
-            store.prefs.edit().putString("updatePolicy", policy.serialized).apply();
+            UpdateGate.remember(this,policy);
             File cached = ApkUpdate.cached(this,policy);
             ui(
                 () -> {
                   checkingUpdate = false; updatePolicy = policy; pendingApk = cached;
-                  if (policy.latest > BuildConfig.VERSION_CODE) showUpdate();
+                  if (updateRequired()) render();
+                  else if (policy.latest > BuildConfig.VERSION_CODE) showUpdate();
                   else if (manual) toast(tx("نسخه جدیدتری موجود نیست", "You're up to date"));
                 });
           } catch (Exception e) {
@@ -2357,17 +2363,43 @@ public final class MainActivity extends Activity {
                   () ->
                       toast(
                           tx(
-                              "بررسی به‌روزرسانی ممکن نشد؛ نسخه فعلی حفظ شد",
-                              "Could not check for updates; current app remains usable")));
+                              "بررسی به‌روزرسانی ممکن نشد؛ دوباره تلاش کنید",
+                              "Could not check for updates; please retry")));
           }
         });
   }
 
   boolean updateRequired() {
-    return updatePolicy != null && updatePolicy.minimum > BuildConfig.VERSION_CODE;
+    return UpdateGate.required(this);
+  }
+
+  private boolean updateGateVisible;
+  void renderUpdateGate() {
+    if (activeSheet != null) activeSheet.dismiss();
+    if (updateDialog != null) updateDialog.dismiss();
+    power=null;stateLabel=null;detailLabel=null;trafficLabel=null;
+    if (!updateGateVisible) {
+      updateGateVisible=true;
+      QuickPing.cancelled = true;
+      startService(new Intent(this,NexoraVpnService.class).setAction(NexoraVpnService.STOP));
+    }
+    LinearLayout gate=column();gate.setBackgroundColor(BG);gate.setGravity(Gravity.CENTER);
+    gate.setPadding(dp(28),dp(36),dp(28),dp(36));gate.setFitsSystemWindows(true);
+    TextView title=text(tx("به‌روزرسانی الزامی است","Update required"),25,GOLD,true);title.setGravity(Gravity.CENTER);gate.addView(title);
+    TextView message=text(tx("تا نصب نسخهٔ جدید، استفاده از برنامه و اتصال غیرفعال است. لغو دانلود یا نصب، این محدودیت را برنمی‌دارد.","The app and connection remain unavailable until the new version is installed. Canceling the download or installation does not unlock the app."),16,INK,false);
+    message.setGravity(Gravity.CENTER);message.setPadding(0,dp(22),0,dp(22));gate.addView(message);
+    TextView scanNote=text(tx("اندروید یا Google Play Protect ممکن است تأیید یا اسکن فایل را درخواست کند. تا پایان نصب، این صفحه فعال می‌ماند.","Android or Google Play Protect may request confirmation or a file scan. This screen remains active until installation completes."),13,MUTED,false);
+    scanNote.setGravity(Gravity.CENTER);gate.addView(scanNote);
+    boolean cached=pendingApk!=null&&pendingApk.isFile();
+    Button update=new Button(this);update.setText(downloadingUpdate?tx("در حال دریافت…","Downloading…"):cached?tx("نصب نسخه دریافت‌شده","Install downloaded update"):tx("دریافت و نصب","Download and install"));
+    update.setEnabled(!downloadingUpdate&&updatePolicy!=null);update.setOnClickListener(v->{if(pendingApk!=null&&pendingApk.isFile())installUpdate();else downloadUpdate();});gate.addView(update,new LinearLayout.LayoutParams(-1,-2));
+    Button retry=new Button(this);retry.setText(tx("بررسی دوباره","Check again"));retry.setOnClickListener(v->checkUpdates(true));gate.addView(retry,new LinearLayout.LayoutParams(-1,-2));
+    Button close=new Button(this);close.setText(tx("بستن برنامه","Close app"));close.setOnClickListener(v->finish());gate.addView(close,new LinearLayout.LayoutParams(-1,-2));
+    setContentView(gate);
   }
 
   void showUpdate() {
+    if (updateRequired()) { render(); return; }
     if (updatePolicy == null || downloadingUpdate || (updateDialog != null && updateDialog.isShowing())) return;
     UpdatePolicy.Delta delta = updatePolicy.deltaFor(BuildConfig.VERSION_CODE);
     boolean cached = pendingApk != null && pendingApk.isFile();
@@ -2514,6 +2546,7 @@ public final class MainActivity extends Activity {
   }
 
   @Override public void onBackPressed() {
+    if (updateRequired()) { finish(); return; }
     if(page.equals("settings") && !settingsCategory.isEmpty()) {settingsCategory = settingsCategory.equals("personalization") ? "appearance" : settingsCategory.equals("ports") ? "connection" : Arrays.asList("dns","blocking").contains(settingsCategory) ? "routing" : "";render();return;}
     if(!page.equals("home")) {page="home";settingsCategory="";render();return;}
     new AlertDialog.Builder(this)

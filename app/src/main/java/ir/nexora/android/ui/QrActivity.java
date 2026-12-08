@@ -25,6 +25,7 @@ public final class QrActivity extends Activity
   @Override
   public void onCreate(Bundle b) {
     super.onCreate(b);
+    if (ir.nexora.android.core.UpdateGate.redirect(this)) return;
     Language.load(this);
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);

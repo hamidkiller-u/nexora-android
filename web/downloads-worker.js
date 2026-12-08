@@ -2,6 +2,8 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // downloads-worker.js
+var __defProp2 = Object.defineProperty;
+var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
 var APK = "/downloads/Nexora-Android-2.4.2.apk";
 var LEGACY_APK = "/downloads/Nexora-Android-2.1.0-preview.apk";
 async function download(request, env, manifestPath = "/downloads/apk-manifest.json", contentType = "application/vnd.android.package-archive") {
@@ -52,7 +54,7 @@ async function download(request, env, manifestPath = "/downloads/apk-manifest.js
   }
   if (start === 0 && end === manifest.size - 1) {
     const output = typeof FixedLengthStream === "function" ? new FixedLengthStream(manifest.size) : new TransformStream();
-    const transfer = /* @__PURE__ */ __name(async () => {
+    const transfer = /* @__PURE__ */ __name2(async () => {
       try {
         for (const part of manifest.parts) {
           const response = await env.ASSETS.fetch(new Request(new URL("/downloads/" + part.name, request.url)));
@@ -127,16 +129,23 @@ async function download(request, env, manifestPath = "/downloads/apk-manifest.js
   return new Response(stream, { status, headers });
 }
 __name(download, "download");
+__name2(download, "download");
 var downloads_worker_default = {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if ((request.method === "GET" || request.method === "HEAD")) {
-      if (path === "/downloads/Nexora-Android-2.5.0.apk") return download(request,env,"/downloads/apk-209-manifest.json");
-      if (path === "/downloads/Nexora-2.5.0-build209-source.zip") return download(request,env,"/downloads/source-209-manifest.json","application/zip");
-      const d209 = /^\/downloads\/Nexora-delta-(206|207|208)-209\.nxd$/.exec(path);
-      if (d209) return download(request,env,"/downloads/delta-"+d209[1]+"-209-manifest.json","application/octet-stream");
+      if (path === "/downloads/Nexora-Android-2.5.1.apk") return download(request,env,"/downloads/apk-210-manifest.json");
+      if (path === "/downloads/Nexora-2.5.1-build210-source.zip") return download(request,env,"/downloads/source-210-manifest.json","application/zip");
+      const d210 = /^\/downloads\/Nexora-delta-(206|207|208|209)-210\.nxd$/.exec(path);
+      if (d210) return download(request,env,"/downloads/delta-"+d210[1]+"-210-manifest.json","application/octet-stream");
     }
 
+    if (request.method === "GET" || request.method === "HEAD") {
+      if (path === "/downloads/Nexora-Android-2.5.0.apk") return download(request, env, "/downloads/apk-209-manifest.json");
+      if (path === "/downloads/Nexora-2.5.0-build209-source.zip") return download(request, env, "/downloads/source-209-manifest.json", "application/zip");
+      const d209 = /^\/downloads\/Nexora-delta-(206|207|208)-209\.nxd$/.exec(path);
+      if (d209) return download(request, env, "/downloads/delta-" + d209[1] + "-209-manifest.json", "application/octet-stream");
+    }
     if ((path === APK || path === LEGACY_APK) && (request.method === "GET" || request.method === "HEAD")) return download(request, env);
     if (path === "/downloads/Nexora-2.4.2-build208-source.zip" && (request.method === "GET" || request.method === "HEAD"))
       return download(request, env, "/downloads/source-manifest.json", "application/zip");

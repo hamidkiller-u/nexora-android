@@ -64,6 +64,12 @@ public final class NexoraVpnService extends VpnService {
           });
       return START_NOT_STICKY;
     }
+    if (UpdateGate.required(this)) {
+      startForeground(10, notification(Language.tr("به‌روزرسانی الزامی است", "Update required")));
+      generation.incrementAndGet();QualityTester.cancelled=true;
+      worker.execute(()->{cleanup();state("idle", "");finish();});
+      return START_NOT_STICKY;
+    }
     boolean findingBest = intent != null && BEST.equals(intent.getAction());
     if (findingBest && searchingBest && phase.equals("connecting")) return START_NOT_STICKY;
     if (!findingBest && (phase.equals("connecting") || phase.equals("connected") || phase.equals("ready")))
