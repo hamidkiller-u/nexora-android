@@ -10,7 +10,7 @@ public final class ServerListQuery {
       if(!search.isEmpty()&&!(p.name+" "+p.protocol+" "+CountryNames.label(p.name,translate,english)).toLowerCase(Locale.ROOT).contains(search))continue;
       result.add(p);
     }
-    result.sort(Comparator.comparingInt((Profile p)->p.pingStatus>0?p.pingStatus:Integer.MAX_VALUE).thenComparing(p->p.name));
+    // Preserve source/visible order while results arrive. Never move a card under the finger.
     return result;
   }
 }

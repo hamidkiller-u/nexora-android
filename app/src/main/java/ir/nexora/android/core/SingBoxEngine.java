@@ -24,6 +24,8 @@ public final class SingBoxEngine {
     if (active) stop();
     if (!initialized) {
       File base = context.getFilesDir();
+      if(NativeEnvironment.probe)base=new File(base,"ping-engine");
+      if(!base.isDirectory()&&!base.mkdirs())throw new IllegalStateException("SINGBOX_STORAGE");
       File working = new File(base, "core");
       if (!working.isDirectory() && !working.mkdirs()) throw new IllegalStateException("SINGBOX_STORAGE");
       SetupOptions setup = new SetupOptions();

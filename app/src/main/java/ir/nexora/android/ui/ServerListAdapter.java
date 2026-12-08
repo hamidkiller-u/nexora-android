@@ -40,7 +40,7 @@ final class ServerListAdapter extends BaseAdapter {
       subtitle=a.text("",12,MainActivity.MUTED,false);a.right(subtitle);addView(subtitle);
       LinearLayout controls=a.row();favorite=a.cardIcon("☆","",()->a.toggleFavorite(profile));controls.addView(favorite,new LinearLayout.LayoutParams(a.dp(36),a.dp(44)));
       controls.addView(a.cardIcon("✎",MainActivity.tx("ویرایش کانفیگ","Edit profile"),()->a.editConfig(profile)),new LinearLayout.LayoutParams(a.dp(36),a.dp(44)));
-      if(columns==1)controls.addView(a.cardIcon("⋮",MainActivity.tx("گزینه‌ها","Options"),()->a.profileOptions(profile)),new LinearLayout.LayoutParams(a.dp(28),a.dp(44)));
+      controls.addView(a.cardIcon("⋮",MainActivity.tx("گزینه‌ها","Options"),()->a.profileOptions(profile)),new LinearLayout.LayoutParams(a.dp(28),a.dp(44)));
       controls.addView(new View(a),new LinearLayout.LayoutParams(0,1,1));
       ping=a.text("",12,MainActivity.GOLD,true);ping.setPadding(a.dp(8),a.dp(5),a.dp(8),a.dp(5));ping.setTextDirection(View.TEXT_DIRECTION_LTR);ping.setBackground(a.shape(MainActivity.BG,8));ping.setOnClickListener(v->a.pingProfile(profile));controls.addView(ping);addView(controls);
       setOnClickListener(v->a.selectServer(profile));setOnLongClickListener(v->{a.profileOptions(profile);return true;});

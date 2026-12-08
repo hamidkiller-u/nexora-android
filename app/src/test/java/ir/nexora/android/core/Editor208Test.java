@@ -33,7 +33,7 @@ public class Editor208Test {
   }
   @Test public void listFiltersAndRanksWithoutDroppingProfiles()throws Exception {
     List<Profile> list=new ArrayList<>();for(int i=0;i<2000;i++){Profile p=LinkParser.parse("trojan://pw@e.example:443#DE-"+i);p.pingStatus=2000-i;p.favorite=i%2==0;list.add(p);}
-    List<Profile> result=ServerListQuery.select(list,"all",true,"",true,false);assertEquals(1000,result.size());assertEquals(2,result.get(0).pingStatus);assertEquals(2000,list.get(0).pingStatus);
+    List<Profile> result=ServerListQuery.select(list,"all",true,"",true,false);assertEquals(1000,result.size());assertEquals(2000,result.get(0).pingStatus);assertEquals(2000,list.get(0).pingStatus);
     assertEquals(2000,ServerListQuery.select(list,"all",false,"آلمان",true,false).size());
   }
 }

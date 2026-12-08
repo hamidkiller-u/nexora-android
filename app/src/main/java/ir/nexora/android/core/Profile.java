@@ -10,6 +10,7 @@ public final class Profile {
   public boolean favorite;
   public volatile long pingAt;
   public volatile int pingStatus;
+  public volatile boolean pingVerified;
 
   public boolean external() {
     return protocol.equals("openvpn") || protocol.equals("wireguard") || protocol.equals("ssh");
@@ -48,7 +49,7 @@ public final class Profile {
         .put("raw", raw)
         .put("name", name)
         .put("group", group)
-        .put("favorite", favorite).put("latency", latency).put("pingAt", pingAt).put("pingStatus", pingStatus);
+        .put("favorite", favorite).put("latency", latency).put("pingAt", pingAt).put("pingStatus", pingStatus).put("pingVerified",pingVerified);
   }
 
   public static Profile fromJson(JSONObject o) throws Exception {
@@ -57,6 +58,8 @@ public final class Profile {
     p.assignGroup(o.optString("group", "manual"));
     p.favorite = o.optBoolean("favorite");
     p.latency = o.optInt("latency", -1); p.pingAt = o.optLong("pingAt"); p.pingStatus = o.optInt("pingStatus");
+    p.pingVerified=o.optBoolean("pingVerified",false);
+    if(p.pingStatus>0&&!p.pingVerified)p.pingStatus=0; // Old TCP handshakes are not HTTPS measurements.
     return p;
   }
 }

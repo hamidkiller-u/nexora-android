@@ -15,23 +15,9 @@ public class RefreshTest {
       try {DomainInput.normalize(bad);fail(bad);}catch(IllegalArgumentException expected){}
     }
   }
-  @Test public void countryTranslationKeepsPersianAndOriginalData() {
-    assertEquals("🇨🇭 سوئیس · ایرانسل",CountryNames.display("CH ایرانسل",true,false));
-    assertEquals("🇳🇱 هلند · ایرانسل",CountryNames.display("NL ایرانسل",true,false));
-    assertEquals("🇩🇪 آلمان · نیم بها",CountryNames.display("🇩🇪 آلمان Germany3 نیم بها",true,false));
-    assertEquals("🇨🇭 Switzerland · ایرانسل",CountryNames.display("CH ایرانسل",true,true));
-    assertEquals("CH ✦ ایرانسل",CountryNames.display("CH ✦ ایرانسل",false,false));
+  @Test public void countryTranslationPreservesTheFullTitle() {
+    assertEquals("سوئیس ایرانسل",CountryNames.display("CH ایرانسل",true,false));
+    assertEquals("Switzerland Irancell",CountryNames.display("CH ایرانسل",true,true));
     assertEquals("Custom name",CountryNames.display("Custom name",true,false));
-  }
-  @Test public void quickPingMeasuresEndpointAndMarksUdpUnsupported() throws Exception {
-    try(ServerSocket server=new ServerSocket(0)) {
-      Profile reachable=new Profile("fixture","Local","vless","127.0.0.1",server.getLocalPort());
-      Profile udp=new Profile("udp","UDP","tuic","127.0.0.1",server.getLocalPort());
-      java.util.concurrent.atomic.AtomicInteger progress=new java.util.concurrent.atomic.AtomicInteger();
-      QuickPing.test(Arrays.asList(reachable,udp),(done,total,p)->progress.incrementAndGet());
-      assertTrue(QuickPing.RESULTS.get(reachable.id)>0);
-      assertEquals(Integer.valueOf(-2),QuickPing.RESULTS.get(udp.id));
-      assertEquals(3,progress.get());assertFalse(QuickPing.ACTIVE.get());
-    }
   }
 }

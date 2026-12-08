@@ -12,7 +12,7 @@ public class BestServerPlanTest {
     Profile slow=profile("slow","trojan"),fast=profile("fast","vless"),stale=profile("stale","vmess"),udp=profile("udp","tuic"),untested=profile("untested","trojan");
     stale.latency=1;untested.latency=2;
     Map<String,Integer> results=new HashMap<>();results.put(slow.id,90);results.put(fast.id,12);results.put(stale.id,-1);results.put(udp.id,-2);
-    assertEquals(Arrays.asList(fast,slow,udp),BestServerPlan.rank(Arrays.asList(slow,stale,udp,untested,fast),results));
+    assertEquals(Arrays.asList(fast,slow),BestServerPlan.rank(Arrays.asList(slow,stale,udp,untested,fast),results));
   }
   @Test public void nativeProtocolsOnlyAndNoWorkingServerReturnsEmpty() {
     Profile external=profile("external","wireguard"),failed=profile("failed","vless");
@@ -26,7 +26,7 @@ public class BestServerPlanTest {
       QuickPing.test(profiles,(done,total,p)->{
         steps.add(done);assertEquals(48,total);
         if(done==0)assertEquals(48,QuickPing.RUNNING.size());
-      });
+      },()->false,p->23);
       assertEquals(49,steps.size());assertEquals(Integer.valueOf(48),steps.get(48));
       for(Profile p:profiles)assertTrue(QuickPing.RESULTS.get(p.id)>0);
       assertFalse(QuickPing.ACTIVE.get());assertTrue(QuickPing.RUNNING.isEmpty());
@@ -35,10 +35,10 @@ public class BestServerPlanTest {
   @Test public void cancellationPreventsLateResultsAndAllowsAnotherRun() throws Exception {
     Profile p=profile("cancel","vless");QuickPing.RESULTS.put(p.id,15);
     AtomicBoolean stop=new AtomicBoolean();long start=System.nanoTime();
-    QuickPing.test(Collections.singletonList(p),(done,total,item)->stop.set(true),stop::get);
+    QuickPing.test(Collections.singletonList(p),(done,total,item)->stop.set(true),stop::get,item->15);
     assertFalse(QuickPing.RESULTS.containsKey(p.id));assertFalse(QuickPing.ACTIVE.get());
     assertTrue((System.nanoTime()-start)/1_000_000<1000);
-    QuickPing.test(Collections.singletonList(p),(done,total,item)->{});
+    QuickPing.test(Collections.singletonList(p),(done,total,item)->{},()->false,item->-1);
     assertEquals(Integer.valueOf(-1),QuickPing.RESULTS.get(p.id));
   }
 }

@@ -298,17 +298,8 @@ public final class TransferActivity extends Activity {
 
   void showExport(TransferCodec.Envelope e) throws Exception {
     String result;
-    if (e.sources.size() == 1
-        && e.features.length() == 0
-        && (e.sources.get(0).kind.equals("subscription") || e.sources.get(0).profiles.size() == 1))
-      result = e.sources.get(0).value;
-    else {
-      try {
-        result = TransferCodec.link(e);
-      } catch (IOException tooLarge) {
-        result = null;
-      }
-    }
+    try { result=TransferCodec.shareText(e); }
+    catch(IOException tooLarge) { result=null; }
     final String text = result;
     java.util.List<String> actions = new ArrayList<>();
     if (text != null) {

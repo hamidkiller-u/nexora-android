@@ -26,12 +26,13 @@ public final class NexoraVpnService extends VpnService {
   public static volatile String connectedProfileId="";
   private volatile String currentName = "";
   private int bestAttempts;
+  private int recoveryAttempts;
   public static final String STOP = "ir.nexora.android.STOP", CHANGED = "ir.nexora.android.STATE";
   public static volatile String phase = "idle", message = "";
   public static volatile long started = 0, up = 0, down = 0;
   public static volatile String diagnostic = "";
   private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
-  private final AtomicInteger generation = new AtomicInteger();
+  private static final AtomicInteger generation = new AtomicInteger();
   private boolean nativeReady;
   private int detachedFd = -1;
   private ScheduledFuture<?> monitor;
@@ -74,6 +75,7 @@ public final class NexoraVpnService extends VpnService {
     proxyMode = getSharedPreferences("settings", MODE_PRIVATE).getString("connectionMode", "tun").equals("proxy");
     startForeground(10, notification(Language.tr("در حال اتصال…", "Connecting…")));
     int token = generation.incrementAndGet();
+    recoveryAttempts=0;
     searchingBest = findingBest;
     state("connecting", "");
     worker.execute(() -> {
@@ -88,28 +90,31 @@ public final class NexoraVpnService extends VpnService {
   private void connect(int token) {
     ScheduledFuture<?> searchLimit = null;
     try {
-      cleanup();
+      if (!bestMode) cleanup();
       Store store = Store.get(this);
       java.util.List<Profile> candidates = new java.util.ArrayList<>();
       if (bestMode) {
         java.util.List<Profile> profiles = new java.util.ArrayList<>();
         for (Profile p : store.snapshot()) if (!p.external()) profiles.add(p);
-        long[] lastProgress = {0};
-        QuickPing.test(profiles, (done, total, profile) -> {
-          if (token != generation.get()) return;
-          long now = SystemClock.elapsedRealtime();
-          if (done != 0 && done != total && now - lastProgress[0] < 200) return;
-          lastProgress[0] = now;
-          state("connecting", Language.tr("در حال پینگ… ", "Pinging… ") + done + " / " + total);
-        }, () -> token != generation.get());
-        if (cancelled(token)) return;
-        store.save();
-        candidates = BestServerPlan.rank(profiles, new java.util.HashMap<>(QuickPing.RESULTS));
-        if (candidates.isEmpty()) throw new IOException("No reachable server");
+        java.util.Map<String,Integer> fresh=new java.util.HashMap<>();
+        long now=System.currentTimeMillis();
+        for(Profile p:profiles)if(p.pingVerified && p.pingStatus>0 && now-p.pingAt<300_000 && now>=p.pingAt)fresh.put(p.id,p.pingStatus);
+        if(fresh.isEmpty()) {
+          long scanDeadline=SystemClock.elapsedRealtime()+45_000;
+          QuickPing.test(this,profiles,(done,total,profile)->{
+            if(token==generation.get())state("connecting",Language.tr("سنجش اتصال… ","Testing connection… ")+done+" / "+total);
+          },()->token!=generation.get() || SystemClock.elapsedRealtime()>=scanDeadline || QuickPing.RESULTS.values().stream().filter(v->v>0).count()>=3);
+          if(cancelled(token))return;
+          fresh.putAll(QuickPing.RESULTS);
+          try { store.save(); } catch(Exception storageFailure) { /* Measurement still remains valid in memory. */ }
+        }
+        candidates=BestServerPlan.withFallback(profiles,fresh);
+        if(candidates.isEmpty())throw new IOException("No native profile");
       } else {
         Profile selected = store.selected();
         if (selected == null || selected.external()) throw new IOException("No native profile");
         candidates.add(selected);
+        candidates.add(selected); // One bounded retry handles a transient startup/network failure.
       }
       long searchDeadline = SystemClock.elapsedRealtime() + 90_000;
       Thread connectionThread = Thread.currentThread();
@@ -142,7 +147,7 @@ public final class NexoraVpnService extends VpnService {
         } catch (Throwable failure) {
           last = failure;
           cleanup();
-          if (!bestMode || failure instanceof LinkageError || "ARM_REQUIRED".equals(failure.getMessage()) || "Core busy".equals(failure.getMessage())) break;
+          if (failure instanceof LinkageError || "ARM_REQUIRED".equals(failure.getMessage()) || "Core busy".equals(failure.getMessage())) break;
         } finally {
           waiting.set(false);
           limit.cancel(false);
@@ -181,7 +186,7 @@ public final class NexoraVpnService extends VpnService {
 
   private void connectCandidate(int token, Profile p, Store store) throws Exception {
       cleanup();
-      if (!(coreLeased = CoreRuntime.LEASE.tryAcquire())) throw new IOException("Core busy");
+      if (!(coreLeased = CoreRuntime.LEASE.tryAcquire(3, TimeUnit.SECONDS))) throw new IOException("Core busy");
       CoreRuntime.initialize(this);
       nativeReady = true;
       connectedProfileId=p.id;
@@ -196,7 +201,7 @@ public final class NexoraVpnService extends VpnService {
 
       proxyMode = store.prefs.getString("connectionMode", "tun").equals("proxy");
       currentName = p.name;
-      {
+      if (!proxyMode) {
       Builder builder =
           new Builder()
               .setSession(p.name)
@@ -208,7 +213,7 @@ public final class NexoraVpnService extends VpnService {
       // interface.
       builder.addAddress("fd00:1:fd00:1::2", 128).addRoute("::", 0);
       builder.addDisallowedApplication(getPackageName());
-      if(proxyMode && Build.VERSION.SDK_INT>=29)builder.setHttpProxy(android.net.ProxyInfo.buildDirectProxy("127.0.0.1",store.prefs.getInt("httpPort",10809)));
+
       for (String pkg : store.prefs.getStringSet("excludedApps", java.util.Collections.emptySet()))
         try {
           builder.addDisallowedApplication(pkg);
@@ -226,7 +231,10 @@ public final class NexoraVpnService extends VpnService {
       }
       if (cancelled(token)) return;
       // A running core alone does not prove that the remote server works.
-      verifyProxy(store.prefs.getInt("httpPort", 10809));
+      int verifiedLatency=verifyProxy(store.prefs.getInt("httpPort", 10809));
+      p.latency=verifiedLatency;p.pingStatus=verifiedLatency;p.pingAt=System.currentTimeMillis();
+      p.pingVerified=true;
+      try { store.save(); } catch(IOException storageFailure) { /* Persistence must not tear down a working connection. */ }
       if (cancelled(token)) return;
       started = SystemClock.elapsedRealtime();
       searchingBest = false;
@@ -237,7 +245,7 @@ public final class NexoraVpnService extends VpnService {
               () -> {
                 if (token != generation.get()) return;
                 try {
-                  if (!EngineRuntime.isRunning() || !Tunnel.isTunnelRunning())
+                  if (!EngineRuntime.isRunning() || (!proxyMode && !Tunnel.isTunnelRunning()))
                     throw new IOException("موتور اتصال متوقف شد");
                   // The recovered Xray stats API is unavailable while TUIC owns the proxy.
                   // A counter failure must not tear down an otherwise healthy VPN.
@@ -254,6 +262,15 @@ public final class NexoraVpnService extends VpnService {
                   sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
                 } catch (Throwable e) {
                   if (token != generation.get()) return;
+                  if (recoveryAttempts++ < 2) {
+                    int recoveryToken=generation.incrementAndGet();
+                    cleanup();
+                    store.select(p);
+                    bestMode=false;
+                    state("connecting",Language.tr("بازیابی اتصال…", "Reconnecting…"));
+                    worker.execute(()->connect(recoveryToken));
+                    return;
+                  }
                   generation.incrementAndGet();
                   cleanup();
                   state("error", "اتصال متوقف شد؛ دوباره تلاش کنید");
@@ -291,9 +308,14 @@ public final class NexoraVpnService extends VpnService {
     }
   }
 
-  private static void verifyProxy(int port) throws Exception {
+  private static int verifyProxy(int port) throws Exception {
     Proxy proxy = new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", port));
-    ConnectivityProbe.verify(proxy);
+    try { return ConnectivityProbe.verify(proxy); }
+    catch (IOException first) {
+      if(Thread.currentThread().isInterrupted())throw first;
+      Thread.sleep(200);
+      return ConnectivityProbe.verify(proxy);
+    }
   }
 
   private static boolean isSocksListening(int port) {
@@ -331,6 +353,7 @@ public final class NexoraVpnService extends VpnService {
       coreLeased = false;
       CoreRuntime.LEASE.release();
     }
+    nativeReady=false;
     connectedProfileId="";
     started = 0;
     up = 0;
@@ -396,23 +419,25 @@ public final class NexoraVpnService extends VpnService {
   @Override
   public void onRevoke() {
     QualityTester.cancelled = true;
-    generation.incrementAndGet();
+    int token=generation.incrementAndGet();
     worker.execute(
         () -> {
           cleanup();
-          state("idle", "");
-          finish();
+          if(token==generation.get()) {
+            state("idle", "");
+            finish();
+          }
         });
   }
 
   @Override
   public void onDestroy() {
     QualityTester.cancelled = true;
-    generation.incrementAndGet();
+    int token=generation.incrementAndGet();
     worker.execute(
         () -> {
           cleanup();
-          if (!phase.equals("error")) state("idle", "");
+          if (token==generation.get() && !phase.equals("error")) state("idle", "");
         });
     worker.shutdown();
     watchdog.shutdownNow();

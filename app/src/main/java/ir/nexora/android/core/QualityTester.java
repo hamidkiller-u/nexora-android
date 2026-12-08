@@ -59,6 +59,7 @@ public final class QualityTester {
           p.latency = q.latency;
           p.pingStatus = q.latency;
           p.pingAt = System.currentTimeMillis();
+          p.pingVerified=true;
         }
         double score = q.score(speed);
         if (score < bestScore) {

@@ -13,8 +13,8 @@ public class ProfileLabelTest {
     assertEquals("🇩🇪 DE Premium Gaming 02", name);
   }
   @Test public void protocolAndProviderIdentifiersArePreserved() {
-    assertEquals("ایالات متحده MyFastProvider VLESS 123", CountryNames.label("US MyFastProvider VLESS 123", true, false));
-    assertEquals("🇺🇸 ایالات متحده", CountryNames.label("🇺🇸 US", true, false));
+    assertEquals("آمریکا MyFastProvider VLESS 123", CountryNames.label("US MyFastProvider VLESS 123", true, false));
+    assertEquals("🇺🇸 آمریکا", CountryNames.label("🇺🇸 US", true, false));
     assertEquals("🇺🇸 United States", CountryNames.label("🇺🇸 US", true, true));
   }
   @Test public void translatesCountryAndPlanInTheActualTitle() {

@@ -5,7 +5,7 @@ import android.content.Intent;
 import android.os.IBinder;
 
 /** This process loads libbox only; Xray's gomobile runtime stays in the main process. */
-public final class SingBoxService extends Service {
+public class SingBoxService extends Service {
   public void onCreate() { super.onCreate(); NativeEnvironment.singBox = true; }
   private final ISingBoxEngine.Stub binder = new ISingBoxEngine.Stub() {
     public String startEngine(String config) {

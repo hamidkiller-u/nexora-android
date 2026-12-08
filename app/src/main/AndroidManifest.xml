@@ -32,6 +32,8 @@
         </activity>
         <service android:name=".core.SubscriptionRefreshJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
         <service android:name=".core.SingBoxService" android:process=":singbox" android:exported="false"/>
+        <service android:name=".core.ProbeService" android:process=":ping" android:exported="false"/>
+        <service android:name=".core.SingBoxProbeService" android:process=":ping_singbox" android:exported="false"/>
         <service android:name=".vpn.NexoraVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="false" android:foregroundServiceType="specialUse">
             <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User initiated VPN tunnel"/>

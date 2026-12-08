@@ -37,7 +37,7 @@ public final class SubscriptionRefreshJob extends JobService {
             if(!url.isEmpty() && System.currentTimeMillis()-group.optLong("updated")>=age){
               try{
                 SubscriptionClient.Result result=SubscriptionClient.fetch(url,group.optString("name"),group.optString("id"));
-                if(!stopped)store.replaceGroup(result.group,result.profiles);
+                if(!stopped)store.finishRefresh(result.group,result.profiles,group.optString("id"),url);
               }catch(Exception failure){retry=true;}
             }
           }

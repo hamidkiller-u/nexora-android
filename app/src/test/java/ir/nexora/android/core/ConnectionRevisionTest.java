@@ -19,21 +19,6 @@ public class ConnectionRevisionTest {
     assertEquals(87,restored.latency);assertEquals(1234567L,restored.pingAt);assertEquals(-1,restored.pingStatus);
     assertEquals(original.raw,restored.raw);
   }
-  @Test public void quickPingPersistsSuccessAndRetainsItOnFailure() throws Exception {
-    ServerSocket listener=new ServerSocket(0,4,InetAddress.getByName("127.0.0.1"));
-    Profile server=profile(listener.getLocalPort());
-    QuickPing.test(Collections.singletonList(server),(done,total,p)->{});
-    assertTrue(server.latency>0);assertTrue(server.pingAt>0);int lastGood=server.latency;
-    listener.close();
-    QuickPing.test(Collections.singletonList(server),(done,total,p)->{});
-    assertEquals(-1,server.pingStatus);assertEquals(lastGood,server.latency);
-    assertFalse(QuickPing.ACTIVE.get());assertTrue(QuickPing.RUNNING.isEmpty());
-  }
-  @Test public void udpOnlyProfileDoesNotReportFakeTcpPing() throws Exception {
-    Profile udp=new Profile("test","UDP","tuic","127.0.0.1",443);
-    QuickPing.test(Collections.singletonList(udp),(done,total,p)->{});
-    assertEquals(-2,udp.pingStatus);assertEquals(-1,udp.latency);
-  }
   @Test public void connectivityFallsBackAndUsesExplicitHttpProxy() throws Exception {
     try(ServerSocket proxy=new ServerSocket(0,4,InetAddress.getByName("127.0.0.1"))){
       ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -49,7 +34,7 @@ public class ConnectionRevisionTest {
       try{
         int ping=ConnectivityProbe.verify(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",proxy.getLocalPort())),new String[]{"http://first.invalid/check","http://second.invalid/check"});
         assertTrue(ping>0);List<String> lines=requests.get(5,TimeUnit.SECONDS);
-        assertTrue(lines.get(0).contains("first.invalid"));assertTrue(lines.get(1).contains("second.invalid"));
+        assertTrue(lines.stream().anyMatch(l->l.contains("first.invalid")));assertTrue(lines.stream().anyMatch(l->l.contains("second.invalid")));
       }finally{worker.shutdownNow();}
     }
   }

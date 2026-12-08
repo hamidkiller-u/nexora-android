@@ -14,6 +14,19 @@ public final class TransferCodec {
   public static final String[] FEATURES = {
     "blockAds", "blockMalware", "blockAdultContent", "fragmentTls", "routeIranDirect"
   };
+  public static String groupId(Source source) {
+    return "transfer-"+Profile.hash(source.name+"\u0000"+ImportBatch.id(source.profiles));
+  }
+
+  /** Match Windows: retain names/settings for JSON groups, use raw links only for share links. */
+  public static String shareText(Envelope envelope) throws Exception {
+    if(envelope.sources.size()==1 && envelope.features.length()==0) {
+      Source source=envelope.sources.get(0);
+      String raw=source.value.trim();
+      if(source.kind.equals("subscription") || (source.profiles.size()==1 && raw.matches("(?s)^[a-zA-Z][a-zA-Z0-9+.-]*://[^\\r\\n]+$")))return source.value;
+    }
+    return link(envelope);
+  }
 
   public static final class Source {
     public final String kind, name, value;

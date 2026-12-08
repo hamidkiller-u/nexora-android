@@ -15,6 +15,9 @@ public final class DnsttRuntime {
   private DnsttRuntime() {}
 
   public static synchronized void start(Context context, Profile profile) throws Exception {
+    start(context, profile, DnsttConfig.PORT);
+  }
+  public static synchronized void start(Context context, Profile profile, int localPort) throws Exception {
     stop();
     DnsttConfig.parse(profile.raw);
     URI uri = new URI(profile.raw);
@@ -23,7 +26,7 @@ public final class DnsttRuntime {
     if (!executable.isFile()) throw new IllegalStateException("DNSTT_ENGINE_MISSING");
     ProcessBuilder builder = new ProcessBuilder(executable.getAbsolutePath(), "-udp",
         DnsttConfig.resolver(query.getOrDefault("resolver", "1.1.1.1:53")), "-pubkey",
-        uri.getRawUserInfo(), profile.host, "127.0.0.1:" + DnsttConfig.PORT);
+        uri.getRawUserInfo(), profile.host, "127.0.0.1:" + localPort);
     builder.redirectErrorStream(true);
     builder.environment().put("NEXORA_CHILD_PROCESS", "1");
     builder.environment().put("GOMEMLIMIT", "64MiB");
@@ -43,7 +46,7 @@ public final class DnsttRuntime {
         try { child.exitValue(); throw new IllegalStateException("DNSTT_ENGINE_EXITED"); }
         catch (IllegalThreadStateException running) { /* alive */ }
         try (Socket socket = new Socket()) {
-          socket.connect(new InetSocketAddress("127.0.0.1", DnsttConfig.PORT), 100);
+          socket.connect(new InetSocketAddress("127.0.0.1", localPort), 100);
           return;
         } catch (java.io.IOException notReady) { Thread.sleep(50); }
       }
