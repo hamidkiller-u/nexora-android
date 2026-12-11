@@ -25,7 +25,7 @@ public final class BrandView extends View {
     float x = getWidth() / 2f, y = getHeight() / 2f, r = Math.min(x, y) * .80f;
     long now = android.os.SystemClock.uptimeMillis();
     float wave = motion && busy ? (float) ((Math.sin(now / 850.0) + 1) / 2) : .35f;
-    int color = connected ? 0xff83d3a0 : accent;
+    int color = connected ? (Palette.contrast(0xff287741,surface)>=3?0xff287741:0xff83d3a0) : accent;
     if (power) {
       paint.setStyle(Paint.Style.FILL);
       paint.setShader(

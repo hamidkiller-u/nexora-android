@@ -24,7 +24,7 @@ public final class QualityTester {
     try {
       if (!(leased = CoreRuntime.LEASE.tryAcquire())) throw new IOException("BUSY");
       cancelled = false;
-      CoreRuntime.initialize(context);
+      CoreRuntime.prepareAssets(context);
       Store store = Store.get(context);
       Profile best = null;
       double bestScore = Double.MAX_VALUE;
@@ -34,12 +34,13 @@ public final class QualityTester {
       candidates.sort(Comparator.comparingInt((Profile p)->p.latency>0?p.latency:Integer.MAX_VALUE));
       for (Profile p : candidates) {
         if (cancelled || Thread.currentThread().isInterrupted()) break;
-        if (p.external()) {
+        if (!p.nativeExecutable()) {
           progress.changed(++done, profiles.size(), p);
           continue;
         }
         Quality q;
         try {
+          if(!p.usesSingBox())CoreRuntime.initialize(context);
           EngineRuntime.start(context, p, store.prefs);
           q =
               measure(

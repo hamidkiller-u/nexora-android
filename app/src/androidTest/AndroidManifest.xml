@@ -1,8 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <application android:usesCleartextTraffic="true"><receiver android:name="ir.nexora.android.ui.TunTrafficReceiver" android:exported="true"/></application>
   <instrumentation android:name="ir.nexora.android.ui.RevisionRunner" android:targetPackage="ir.nexora.android.debug" />
+  <instrumentation android:name="ir.nexora.android.ui.Audit212Runner" android:targetPackage="ir.nexora.android.debug" />
+  <instrumentation android:name="ir.nexora.android.ui.Tun212Runner" android:targetPackage="ir.nexora.android.debug" />
+  <instrumentation android:name="ir.nexora.android.ui.InternalUi211Runner" android:targetPackage="ir.nexora.android.debug" />
+  <instrumentation android:name="ir.nexora.android.ui.Internal211Runner" android:targetPackage="ir.nexora.android.debug" />
   <instrumentation android:name="ir.nexora.android.ui.Regression208Runner" android:targetPackage="ir.nexora.android.debug" />
   <instrumentation android:name="ir.nexora.android.ui.Regression209Runner" android:targetPackage="ir.nexora.android.debug" />
   <instrumentation android:name="ir.nexora.android.ui.Subscription209Runner" android:targetPackage="ir.nexora.android.debug" />
   <instrumentation android:name="ir.nexora.android.ui.Installer208Runner" android:targetPackage="ir.nexora.android.debug" />
   <instrumentation android:name="ir.nexora.android.ui.UpdateGate210Runner" android:targetPackage="ir.nexora.android.debug" />
+  <instrumentation android:name="ir.nexora.android.ui.Dnstt212Runner" android:targetPackage="ir.nexora.android.debug" />
+  <instrumentation android:name="ir.nexora.android.ui.Files212Runner" android:targetPackage="ir.nexora.android.debug" />
+  <instrumentation android:name="ir.nexora.android.ui.Showcase213Runner" android:targetPackage="ir.nexora.android.debug" />
 </manifest>

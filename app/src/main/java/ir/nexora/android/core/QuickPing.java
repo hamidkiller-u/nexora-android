@@ -20,7 +20,7 @@ public final class QuickPing {
     final ProfileProbe[] probe={null};
     try {
       test(profiles,progress,abort,p->{
-        if(p.external())return -2;
+        if(!p.nativeExecutable())return -2;
         try {
           if(probe[0]==null)probe[0]=new ProfileProbe(context,()->cancelled||abort.getAsBoolean());
           return probe[0].measure(p);

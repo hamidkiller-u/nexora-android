@@ -121,7 +121,9 @@ public class ParserTest {
   @Test
   public void jsonArrayImport() throws Exception {
     String one = "{\"remarks\":\"Test\",\"outbounds\":[{\"protocol\":\"freedom\"}]}";
-    assertEquals(2, LinkParser.parseList("[" + one + "," + one + "]").size());
+    assertEquals(1, LinkParser.parseList("[" + one + "," + one + "]").size());
+    String other = one.replace("Test", "Other");
+    assertEquals(2, LinkParser.parseList("[" + one + ",null,\"invalid\"," + other + "," + one + "]").size());
   }
 
   @Test

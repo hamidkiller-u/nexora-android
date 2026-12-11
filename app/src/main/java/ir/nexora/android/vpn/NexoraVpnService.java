@@ -18,6 +18,8 @@ import tunnel.Tunnel;
 public final class NexoraVpnService extends VpnService {
   public static final String BEST = "ir.nexora.android.BEST";
   private boolean coreLeased;
+  private int latestStartId;
+  private final Handler lifecycle = new Handler(Looper.getMainLooper());
   private boolean bestMode;
   private volatile boolean attemptExpired;
   public static volatile boolean searchingBest;
@@ -27,7 +29,7 @@ public final class NexoraVpnService extends VpnService {
   private volatile String currentName = "";
   private int bestAttempts;
   private int recoveryAttempts;
-  public static final String STOP = "ir.nexora.android.STOP", CHANGED = "ir.nexora.android.STATE";
+  public static final String STOP = "ir.nexora.android.STOP", REFRESH = "ir.nexora.android.REFRESH", CHANGED = "ir.nexora.android.STATE";
   public static volatile String phase = "idle", message = "";
   public static volatile long started = 0, up = 0, down = 0;
   public static volatile String diagnostic = "";
@@ -36,6 +38,7 @@ public final class NexoraVpnService extends VpnService {
   private boolean nativeReady;
   private int detachedFd = -1;
   private ScheduledFuture<?> monitor;
+  private boolean singBoxConnection;
 
   @Override
   public void onCreate() {
@@ -50,6 +53,7 @@ public final class NexoraVpnService extends VpnService {
 
   @Override
   public int onStartCommand(Intent intent, int flags, int startId) {
+    latestStartId = startId;
     if (intent != null && STOP.equals(intent.getAction())) {
       QualityTester.cancelled = true;
       int token = generation.incrementAndGet();
@@ -62,6 +66,10 @@ public final class NexoraVpnService extends VpnService {
               finish();
             }
           });
+      return START_NOT_STICKY;
+    }
+    if (intent != null && REFRESH.equals(intent.getAction())) {
+      if(!phase.equals("idle")&&!phase.equals("error")&&!phase.equals("stopping"))startForeground(10, notification(currentName.isEmpty() ? Language.tr("در حال اتصال…", "Connecting…") : currentName));
       return START_NOT_STICKY;
     }
     if (UpdateGate.required(this)) {
@@ -101,7 +109,7 @@ public final class NexoraVpnService extends VpnService {
       java.util.List<Profile> candidates = new java.util.ArrayList<>();
       if (bestMode) {
         java.util.List<Profile> profiles = new java.util.ArrayList<>();
-        for (Profile p : store.snapshot()) if (!p.external()) profiles.add(p);
+        for (Profile p : store.snapshot()) if (p.nativeExecutable()) profiles.add(p);
         java.util.Map<String,Integer> fresh=new java.util.HashMap<>();
         long now=System.currentTimeMillis();
         for(Profile p:profiles)if(p.pingVerified && p.pingStatus>0 && now-p.pingAt<300_000 && now>=p.pingAt)fresh.put(p.id,p.pingStatus);
@@ -118,7 +126,7 @@ public final class NexoraVpnService extends VpnService {
         if(candidates.isEmpty())throw new IOException("No native profile");
       } else {
         Profile selected = store.selected();
-        if (selected == null || selected.external()) throw new IOException("No native profile");
+        if (selected == null || !selected.nativeExecutable()) throw new IOException("No native profile");
         candidates.add(selected);
         candidates.add(selected); // One bounded retry handles a transient startup/network failure.
       }
@@ -193,10 +201,14 @@ public final class NexoraVpnService extends VpnService {
   private void connectCandidate(int token, Profile p, Store store) throws Exception {
       cleanup();
       if (!(coreLeased = CoreRuntime.LEASE.tryAcquire(3, TimeUnit.SECONDS))) throw new IOException("Core busy");
-      CoreRuntime.initialize(this);
+      singBoxConnection=p.usesSingBox();
+      if(singBoxConnection)CoreRuntime.prepareAssets(this);else CoreRuntime.initialize(this);
       nativeReady = true;
       connectedProfileId=p.id;
-      EngineRuntime.start(this, p, store.prefs);
+      proxyMode=store.prefs.getString("connectionMode","tun").equals("proxy");
+      if(singBoxConnection&&!proxyMode){
+        try(ParcelFileDescriptor tun=establishTun(p,store)){EngineRuntime.start(this,p,store.prefs,tun);}
+      }else EngineRuntime.start(this, p, store.prefs);
       long deadline = SystemClock.elapsedRealtime() + 5000;
       while (!isSocksListening(store.prefs.getInt("socksPort",10808))) {
         if (cancelled(token)) return;
@@ -207,30 +219,8 @@ public final class NexoraVpnService extends VpnService {
 
       proxyMode = store.prefs.getString("connectionMode", "tun").equals("proxy");
       currentName = p.name;
-      if (!proxyMode) {
-      Builder builder =
-          new Builder()
-              .setSession(p.name)
-              .setMtu(1500)
-              .addAddress("10.0.0.2", 32)
-              .addRoute("0.0.0.0", 0)
-              .addDnsServer(store.prefs.getString("dns", "1.1.1.1"));
-      // Capture IPv6 too, so IPv4-only proxy configurations cannot leak it through the physical
-      // interface.
-      builder.addAddress("fd00:1:fd00:1::2", 128).addRoute("::", 0);
-      builder.addDisallowedApplication(getPackageName());
-
-      for (String pkg : store.prefs.getStringSet("excludedApps", java.util.Collections.emptySet()))
-        try {
-          builder.addDisallowedApplication(pkg);
-        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
-        }
-      if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false);
-      builder.setConfigureIntent(
-          PendingIntent.getActivity(
-              this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
-      ParcelFileDescriptor tun = builder.establish();
-      if (tun == null) throw new IOException("مجوز VPN داده نشده است");
+      if (!proxyMode&&!singBoxConnection) {
+      ParcelFileDescriptor tun = establishTun(p,store);
       detachedFd = tun.detachFd();
       Tunnel.startTunnel(detachedFd, "127.0.0.1", store.prefs.getInt("socksPort", 10808), 1500);
       detachedFd = -1; // Successful start transfers ownership to the native tunnel.
@@ -251,11 +241,12 @@ public final class NexoraVpnService extends VpnService {
               () -> {
                 if (token != generation.get()) return;
                 try {
-                  if (!EngineRuntime.isRunning() || (!proxyMode && !Tunnel.isTunnelRunning()))
+                  if (!EngineRuntime.isRunning() || (!proxyMode && !singBoxConnection && !Tunnel.isTunnelRunning()))
                     throw new IOException("موتور اتصال متوقف شد");
                   // The recovered Xray stats API is unavailable while TUIC owns the proxy.
                   // A counter failure must not tear down an otherwise healthy VPN.
                   if (SingBoxRuntime.isActive()) {
+                    long[] counters=SingBoxRuntime.traffic();if(counters.length==2){up=counters[0];down=counters[1];}
                     if (!isSocksListening(store.prefs.getInt("socksPort", 10808)))
                       throw new IOException("Proxy listener stopped");
                   } else {
@@ -266,6 +257,9 @@ public final class NexoraVpnService extends VpnService {
                     } catch (Exception unavailableCounters) { up = 0; down = 0; }
                   }
                   sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
+                  NotificationManager notifications=getSystemService(NotificationManager.class);boolean visible=false;
+                  for(android.service.notification.StatusBarNotification item:notifications.getActiveNotifications())if(item.getId()==10)visible=true;
+                  if(!visible)startForeground(10,notification(currentName));
                 } catch (Throwable e) {
                   if (token != generation.get()) return;
                   if (recoveryAttempts++ < 2) {
@@ -295,6 +289,16 @@ public final class NexoraVpnService extends VpnService {
     }
     cleanup();
     return true;
+  }
+
+  private ParcelFileDescriptor establishTun(Profile profile,Store store)throws Exception{
+    Builder builder=new Builder().setSession(profile.name).setMtu(1500).addAddress("10.0.0.2",32).addRoute("0.0.0.0",0)
+        .addDnsServer(store.prefs.getString("dns","1.1.1.1")).addAddress("fd00:1:fd00:1::2",128).addRoute("::",0);
+    builder.addDisallowedApplication(getPackageName());
+    for(String pkg:store.prefs.getStringSet("excludedApps",java.util.Collections.emptySet()))try{builder.addDisallowedApplication(pkg);}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
+    if(Build.VERSION.SDK_INT>=29)builder.setMetered(false);
+    builder.setConfigureIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE));
+    ParcelFileDescriptor descriptor=builder.establish();if(descriptor==null)throw new IOException("VPN permission not granted");return descriptor;
   }
 
   private void prepareAssets() throws IOException {
@@ -340,7 +344,7 @@ public final class NexoraVpnService extends VpnService {
     }
     if (nativeReady && coreLeased) {
       try {
-        Tunnel.stopTunnel();
+        if(!singBoxConnection)Tunnel.stopTunnel();
       } catch (Throwable ignored) {
       }
       try {
@@ -360,6 +364,7 @@ public final class NexoraVpnService extends VpnService {
       CoreRuntime.LEASE.release();
     }
     nativeReady=false;
+    singBoxConnection=false;
     connectedProfileId="";
     started = 0;
     up = 0;
@@ -376,12 +381,18 @@ public final class NexoraVpnService extends VpnService {
   }
 
   private void finish() {
-    stopForeground(true);
-    getSystemService(NotificationManager.class).cancel(11);
-    stopSelf();
+    int completedGeneration = generation.get();
+    lifecycle.post(() -> {
+      // Serialize shutdown with onStartCommand: an old stop must not cancel a new connect.
+      if (completedGeneration != generation.get() || (!phase.equals("idle") && !phase.equals("error"))) return;
+      stopForeground(true);
+      getSystemService(NotificationManager.class).cancel(11);
+      stopSelfResult(latestStartId);
+    });
   }
 
   private Notification notification(String text) {
+    text=CountryNames.label(text,getSharedPreferences("settings",MODE_PRIVATE).getBoolean("translateNames",true),Language.english);
     PendingIntent open =
         PendingIntent.getActivity(
             this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
@@ -396,7 +407,7 @@ public final class NexoraVpnService extends VpnService {
             ? new Notification.Builder(this, "vpn-status-v4")
             : new Notification.Builder(this);
     if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
-    return b.setSmallIcon(R.drawable.ic_notification)
+    Notification result=b.setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(proxyMode ? "Nexora Proxy" : "Nexora VPN")
         .setContentText(text)
         .setContentIntent(open)
@@ -406,6 +417,9 @@ public final class NexoraVpnService extends VpnService {
         .setCategory(Notification.CATEGORY_SERVICE)
         .setShowWhen(false)
         .setVisibility(Notification.VISIBILITY_PUBLIC)
+        .setDeleteIntent(PendingIntent.getBroadcast(this, 3,
+            new Intent(this, NotificationDismissReceiver.class).setAction(NotificationDismissReceiver.ACTION),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
         .setStyle(
             new Notification.BigTextStyle()
                 .bigText(
@@ -420,6 +434,7 @@ public final class NexoraVpnService extends VpnService {
                     stop)
                 .build())
         .build();
+    result.flags|=Notification.FLAG_ONGOING_EVENT|Notification.FLAG_NO_CLEAR;return result;
   }
 
   @Override

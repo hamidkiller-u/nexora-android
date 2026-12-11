@@ -8,7 +8,7 @@ public final class ConfigBuilder {
 
   public static JSONObject build(Profile p, android.content.SharedPreferences prefs)
       throws Exception {
-    if (p.external()) throw new IllegalArgumentException("External VPN client required");
+    if (p.external() || p.usesSingBox()) throw new IllegalArgumentException("Profile requires its matching built-in engine");
     JSONObject root =
         build(
             p,

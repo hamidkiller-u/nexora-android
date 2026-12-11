@@ -15,7 +15,7 @@ final class ConfigEditorDialog {
   void show(){
     try{model=new ProfileEditor(original);}catch(Exception e){a.toast(MainActivity.tx("کانفیگ خوانده نشد","Cannot read configuration"));return;}
     ScrollView scroll=new ScrollView(a);content=a.column();content.setPadding(a.dp(20),a.dp(8),a.dp(20),a.dp(12));scroll.addView(content);build();
-    dialog=new AlertDialog.Builder(a).setTitle(MainActivity.tx("ویرایش کانفیگ · ","Edit configuration · ")+original.protocol.toUpperCase(Locale.ROOT)).setView(scroll)
+    dialog=new AlertDialog.Builder(a).setTitle(MainActivity.tx("ویرایش کانفیگ · ","Edit configuration · ")+original.protocolLabel()).setView(scroll)
         .setNegativeButton(MainActivity.tx("بستن","Close"),null).setPositiveButton(MainActivity.tx("ذخیره","Save"),null).create();
     dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->save()));dialog.show();
     dialog.getWindow().setBackgroundDrawable(a.shape(MainActivity.BG,18));
@@ -25,7 +25,14 @@ final class ConfigEditorDialog {
     fields.clear();content.removeAllViews();
     TextView notice=a.text(MainActivity.tx("ویرایش اتصال را قطع نمی‌کند. تغییرات ذخیره‌شده در اتصال بعدی اعمال می‌شوند.","Editing keeps the current connection. Saved changes apply on the next connection."),13,MainActivity.MUTED,false);a.right(notice);content.addView(notice);
     field(content,"name",MainActivity.tx("نام","Name"),model.name,false);
-    if(!model.structured){raw=field(content,"raw",MainActivity.tx("متن کامل کانفیگ","Complete configuration"),rawSource,true);return;}
+    if(!model.structured){
+      if(original.protocol.equals("openvpn") && OpenVpnConfigBuilder.needsCredentials(original)){
+        field(content,"openvpn-user",MainActivity.tx("نام کاربری OpenVPN","OpenVPN username"),a.getSharedPreferences("settings",0).getString("openvpn-user:"+original.id,""),false);
+        field(content,"openvpn-pass",MainActivity.tx("رمز عبور OpenVPN","OpenVPN password"),a.getSharedPreferences("settings",0).getString("openvpn-pass:"+original.id,""),false)
+            .setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+      }
+      raw=field(content,"raw",MainActivity.tx("متن کامل کانفیگ","Complete configuration"),rawSource,true);return;
+    }
     field(content,"host",MainActivity.tx("آدرس سرور","Server address"),model.host,false);
     if(!model.protocol.equals("dnstt"))field(content,"port",MainActivity.tx("پورت","Port"),model.port,false).setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
     if(model.protocol.equals("ss")){
@@ -79,8 +86,15 @@ final class ConfigEditorDialog {
     try{
       Profile next;
       if(model.structured){readFields();next=model.profile();}else{next=ExternalProfiles.parseOrV2Ray(value("raw"));next.name=value("name");}
+      if(fields.containsKey("openvpn-user") && (value("openvpn-user").trim().isEmpty()!=value("openvpn-pass").isEmpty())){
+        fields.get("openvpn-user").setError(MainActivity.tx("نام کاربری و رمز را با هم وارد کنید","Enter both username and password"));return;
+      }
       dialog.getButton(-1).setEnabled(false);
-      a.saveEditedProfile(original,next,()->dialog.dismiss(),()->dialog.getButton(-1).setEnabled(true));
+      a.saveEditedProfile(original,next,()->{
+        if(next.protocol.equals("openvpn") && fields.containsKey("openvpn-user"))
+          a.getSharedPreferences("settings",0).edit().putString("openvpn-user:"+next.id,value("openvpn-user").trim()).putString("openvpn-pass:"+next.id,value("openvpn-pass")).apply();
+        dialog.dismiss();
+      },()->dialog.getButton(-1).setEnabled(true));
     }catch(Exception error){a.toast(MainActivity.tx("فیلدها معتبر نیستند؛ آدرس، پورت و اطلاعات اتصال را بررسی کنید","Invalid fields; check address, port and connection settings"));}
   }
 }

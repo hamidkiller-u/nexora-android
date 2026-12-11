@@ -14,9 +14,9 @@ public final class ProbeService extends Service {
     public synchronized int measure(String raw, String config, int httpPort) {
       try {
         Profile profile = Profile.fromJson(new JSONObject(raw));
-        if (profile.external()) return -2;
-        CoreRuntime.initialize(ProbeService.this);
-        if (profile.protocol.equals("tuic")) SingBoxRuntime.start(ProbeService.this, config);
+        if (!profile.nativeExecutable()) return -2;
+        if(profile.usesSingBox())CoreRuntime.prepareAssets(ProbeService.this);else CoreRuntime.initialize(ProbeService.this);
+        if (profile.usesSingBox()) SingBoxRuntime.start(ProbeService.this, config);
         else {
           if (profile.protocol.equals("dnstt")) DnsttRuntime.start(ProbeService.this, profile,
               new JSONObject(config).getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings").getJSONArray("servers").getJSONObject(0).getInt("port"));

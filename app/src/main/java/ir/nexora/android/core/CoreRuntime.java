@@ -18,6 +18,12 @@ public final class CoreRuntime {
       throw new IOException("ARM_REQUIRED");
     if (initialized) return;
     Seq.setContext(c.getApplicationContext());
+    File dir = prepareAssets(c);
+    Tunnel.setAssetPath(dir.getAbsolutePath());
+    initialized = true;
+  }
+
+  public static synchronized File prepareAssets(Context c)throws IOException{
     File dir = new File(c.getFilesDir(), "core");
     if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("STORAGE");
     for (String name : new String[] {"geoip.dat", "geosite.dat", "ir.srs", "ads.srs", "adult.srs"}) {
@@ -32,7 +38,6 @@ public final class CoreRuntime {
       }
       if (!temp.renameTo(target)) throw new IOException("STORAGE");
     }
-    Tunnel.setAssetPath(dir.getAbsolutePath());
-    initialized = true;
+    return dir;
   }
 }

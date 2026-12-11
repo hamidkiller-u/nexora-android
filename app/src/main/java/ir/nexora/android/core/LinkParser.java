@@ -52,10 +52,14 @@ public final class LinkParser {
   }
 
   public static Profile parse(String input) throws Exception {
-    String raw = input.trim();
+    String raw = ImportText.clean(input);
     if (raw.startsWith("{")) {
       JSONObject o = new JSONObject(raw);
       JSONArray outs = o.optJSONArray("outbounds");
+      if (o.has("endpoints") || (outs!=null && outs.length()>0 && outs.getJSONObject(0).has("type"))) {
+        JSONObject first=outs!=null&&outs.length()>0?outs.getJSONObject(0):o.getJSONArray("endpoints").getJSONObject(0);
+        return new Profile(raw,o.optString("remarks",o.optString("name","Sing-box")),"singbox-json",first.optString("server","JSON"),first.optInt("server_port"));
+      }
       if (outs == null || outs.length() == 0)
         throw new IllegalArgumentException("کانفیگ JSON خروجی ندارد");
       JSONObject first = outs.getJSONObject(0);
@@ -86,7 +90,8 @@ public final class LinkParser {
       checkPort(port);
       UUID.fromString(v.getString("id"));
       if (host.trim().isEmpty()) throw new IllegalArgumentException("آدرس سرور خالی است");
-      return new Profile(raw, v.optString("ps", host), proto, host, port);
+      String name=v.optString("ps",host).trim();
+      return new Profile(raw, name.isEmpty()?host:name, proto, host, port);
     }
     String normalized = normalize(raw);
     int labelStart = normalized.indexOf('#');
@@ -132,24 +137,38 @@ public final class LinkParser {
   }
 
   public static List<Profile> parseList(String text) throws Exception {
-    String body = text.trim().replace("\uFEFF", "");
+    return parseList(text,0);
+  }
+
+  private static List<Profile> parseList(String text,int depth) throws Exception {
+    if(depth>4)throw new IllegalArgumentException("اشتراک بیش از حد تودرتو است");
+    String body = ImportText.clean(text);
     List<Profile> out = new ArrayList<>();
     Set<String> ids = new HashSet<>();
+    if (WireGuardConfig.document(body) || body.matches("(?is).*\\bremote\\s+\\S+.*") && (body.contains("client") || body.contains("dev tun")))
+      return new ArrayList<>(Arrays.asList(ExternalProfiles.parseOrV2Ray(body)));
     if (body.startsWith("[")) {
       JSONArray a = new JSONArray(body);
       for (int i = 0; i < a.length(); i++) {
         Object item=a.get(i);
-        Profile p=item instanceof String?ExternalProfiles.parseOrV2Ray((String)item):parse(a.getJSONObject(i).toString());
-        out.add(p);
+        try{
+          Profile p=item instanceof String?ExternalProfiles.parseOrV2Ray((String)item):parse(a.getJSONObject(i).toString());
+          if(ids.add(p.id))out.add(p);
+        }catch(Exception invalidEntry){ /* Preserve valid neighbors in mixed provider arrays. */ }
       }
+      if(out.isEmpty())throw new IllegalArgumentException("هیچ کانفیگ قابل استفاده‌ای پیدا نشد");
       return out;
     }
     if (body.startsWith("{")) return new ArrayList<>(Arrays.asList(parse(body)));
-    if (!body.contains("://")) body = unbase64(body);
-    for (String line : body.split("[\\r\\n]+|\\s+(?=(?i:vless|vmess|trojan|ss|hy2|hysteria2|tuic|dnstt)://)")) {
+    if (!body.contains("://")) {
+      String decoded=unbase64(body);
+      if(decoded.equals(body))throw new IllegalArgumentException("هیچ کانفیگ قابل استفاده‌ای پیدا نشد");
+      return parseList(decoded,depth+1);
+    }
+    for (String line : body.split("[\\r\\n]+|\\s+(?=(?i:vless|vmess|trojan|ss|hy2|hysteria2|tuic|dnstt|wireguard|wg|ssh|anytls|hysteria|socks|socks5|socks4|http|https)://)")) {
       if (line.trim().isEmpty() || line.trim().startsWith("#")) continue;
       try {
-        Profile p = parse(line);
+        Profile p = ExternalProfiles.parseOrV2Ray(line);
         if (ids.add(p.id)) out.add(p);
       } catch (Exception ignored) {
         /* Invalid entries must not discard valid neighbors. */
@@ -271,13 +290,17 @@ public final class LinkParser {
     if (security.equals("reality")) {
       String key = q.getOrDefault("pbk", "");
       if (key.trim().isEmpty()) throw new IllegalArgumentException("کلید Reality خالی است");
+      // Providers sometimes share standard padded Base64; Xray expects raw URL-safe Base64.
+      String normalizedKey=key.trim().replace('+','-').replace('/','_').replaceFirst("=+$", "");
+      try{byte[] decoded=Base64Url.decode(normalizedKey);if(decoded.length==32)key=Base64Url.encode(decoded);}catch(IllegalArgumentException invalidKey){/* The engine reports unsupported key formats. */}
+      String fingerprint=q.getOrDefault("fp", "chrome");if(fingerprint.trim().isEmpty())fingerprint="chrome";
       stream
           .put("security", "reality")
           .put(
               "realitySettings",
               new JSONObject()
                   .put("serverName", q.getOrDefault("sni", q.getOrDefault("peer", p.host)))
-                  .put("fingerprint", q.getOrDefault("fp", "chrome"))
+                  .put("fingerprint", fingerprint)
                   .put("password", key)
                   .put("shortId", q.getOrDefault("sid", ""))
                   .put("spiderX", q.getOrDefault("spx", "")));

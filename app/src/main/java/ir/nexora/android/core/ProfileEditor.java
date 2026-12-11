@@ -16,7 +16,7 @@ public final class ProfileEditor {
   public final boolean structured;
   public ProfileEditor(Profile profile) throws Exception {
     name=profile.name;host=profile.host;port=String.valueOf(profile.port);protocol=profile.protocol;
-    structured=!Arrays.asList("json","openvpn","wireguard").contains(protocol);
+    structured=!Arrays.asList("json","singbox-json","openvpn","wireguard").contains(protocol);
     if (!structured) return;
     if (protocol.equals("vmess")) {
       vmess=new JSONObject(LinkParser.unbase64(profile.raw.substring(8).split("#",2)[0]));
@@ -25,7 +25,7 @@ public final class ProfileEditor {
         parameters.put(key,vmess.optString(key));
     } else {
       URI uri=new URI(LinkParser.normalize(profile.raw));
-      credential=LinkParser.decode(uri.getRawUserInfo());
+      credential=uri.getRawUserInfo()==null?"":LinkParser.decode(uri.getRawUserInfo());
       uriPath=uri.getRawPath()==null?"":uri.getRawPath();parameters.putAll(LinkParser.query(uri));
       if(protocol.equals("ss")) {
         String auth=credential.contains(":")?credential:LinkParser.unbase64(credential);
@@ -63,7 +63,7 @@ public final class ProfileEditor {
   }
   public Profile profile() throws Exception {
     Profile next=ExternalProfiles.parseOrV2Ray(link());next.name=name;
-    if(!next.external()&&!next.protocol.equals("json")&&!next.protocol.equals("tuic"))LinkParser.outbound(next);
+    if(!next.external()&&!next.protocol.equals("json")&&!next.usesSingBox())LinkParser.outbound(next);
     return next;
   }
   private static int number(String value) {

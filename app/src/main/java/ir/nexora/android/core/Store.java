@@ -134,6 +134,8 @@ public final class Store {
   }
 
   public synchronized void replaceGroup(JSONObject group, List<Profile> incoming) throws Exception {
+    if(incoming.isEmpty())throw new IllegalArgumentException("EMPTY_SUBSCRIPTION");
+    List<Profile> previousProfiles=new ArrayList<>(profiles);List<JSONObject> previousGroups=new ArrayList<>(groups);
     String existingGroup=group.optString("url").isEmpty()?null:groupIdForUrl(group.optString("url"));
     if(existingGroup!=null)group.put("id",existingGroup);
     String id = group.getString("id");
@@ -154,10 +156,10 @@ public final class Store {
     Set<String> existing = new HashSet<>();
     for (Profile p : profiles) existing.add(p.id);
     for (Profile p : incoming) if (existing.add(p.id)) profiles.add(p);
+    try{save();}catch(Exception failure){profiles.clear();profiles.addAll(previousProfiles);groups.clear();groups.addAll(previousGroups);throw failure;}
     if (previous != null
         && profiles.stream().noneMatch(p -> p.id.equals(previous.id))
         && !incoming.isEmpty()) select(incoming.get(0));
-    save();
   }
 
   /** A late refresh cannot restore a deleted subscription or overwrite an edited URL/name. */

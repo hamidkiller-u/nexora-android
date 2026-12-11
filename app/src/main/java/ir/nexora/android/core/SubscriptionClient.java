@@ -15,17 +15,20 @@ public final class SubscriptionClient {
   }
 
   public static Result fetch(String address, String name, String id) throws Exception {
+    address=ImportText.clean(address);
     URL url = new URL(address);
+    boolean requireHttps=url.getProtocol().equalsIgnoreCase("https");
     HttpURLConnection c = null;
     try {
       for (int redirects = 0; ; redirects++) {
-        if (!url.getProtocol().equals("https"))
+        if ((!url.getProtocol().equals("https") && !url.getProtocol().equals("http")) || (requireHttps&&!url.getProtocol().equals("https")))
           throw new IOException("لینک اشتراک باید HTTPS باشد");
         c = (HttpURLConnection) url.openConnection();
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(15000);
-        c.setRequestProperty("User-Agent", "Nexora/2.1 (Android)");
+        c.setRequestProperty("User-Agent", "Nexora/"+ir.nexora.android.BuildConfig.VERSION_NAME+" (Android)");
+        c.setRequestProperty("Accept-Encoding", "gzip");
         c.setRequestProperty("Accept", "text/plain, application/json");
         int status = c.getResponseCode();
         if (status >= 300 && status < 400) {
@@ -41,7 +44,7 @@ public final class SubscriptionClient {
       }
       ByteArrayOutputStream output = new ByteArrayOutputStream();
       byte[] buffer = new byte[8192];
-      try (InputStream in = c.getInputStream()) {
+      try (InputStream source = c.getInputStream(); InputStream in = "gzip".equalsIgnoreCase(c.getContentEncoding())?new java.util.zip.GZIPInputStream(source):source) {
         int n;
         while ((n = in.read(buffer)) != -1) {
           if (output.size() + n > MAX_BYTES) throw new IOException("حجم اشتراک بیش از حد مجاز است");
@@ -54,19 +57,10 @@ public final class SubscriptionClient {
           new JSONObject()
               .put("id", id == null ? UUID.randomUUID().toString() : id)
               .put("url", address)
-              .put("name", name.trim().isEmpty() ? "اشتراک من" : name)
+              .put("name", SubscriptionMetadata.title(name,c.getHeaderField("profile-title"),address))
               .put("updated", System.currentTimeMillis());
       String info = c.getHeaderField("subscription-userinfo");
-      if (info != null)
-        for (String part : info.split(";")) {
-          String[] kv = part.trim().split("=", 2);
-          if (kv.length == 2
-              && Arrays.asList("upload", "download", "total", "expire").contains(kv[0]))
-            try {
-              r.group.put(kv[0], Math.max(0, Long.parseLong(kv[1].trim())));
-            } catch (NumberFormatException ignored) {
-            }
-        }
+      SubscriptionMetadata.apply(r.group,info);
       return r;
     } finally {
       if (c != null) c.disconnect();

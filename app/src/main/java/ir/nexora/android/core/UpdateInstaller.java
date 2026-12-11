@@ -11,12 +11,29 @@ import java.io.*;
 public final class UpdateInstaller {
   public static final String PREFS="update-installation",ACTION="ir.nexora.android.INSTALL_RESULT";
   private UpdateInstaller(){}
+  public static String lastFailure(Context context) {
+    return context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString("lastFailure","");
+  }
+  /** Use the phone's visible APK installer as a retry path after session installation fails. */
+  public static void installWithSystem(Activity activity,File apk,UpdatePolicy policy)throws Exception {
+    if(policy==null||!DeltaPatch.sha256(apk).equals(policy.sha256))throw new IOException("APK_HASH");
+    ApkUpdate.verify(activity,apk,policy.latest);
+    android.net.Uri uri=android.net.Uri.parse("content://"+activity.getPackageName()+".profiles/Nexora-update.apk");
+    Intent intent=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    intent.setClipData(ClipData.newRawUri("Nexora update",uri));
+    activity.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().putInt("targetVersion",policy.latest).putBoolean("reopen",true).commit();
+    activity.startActivityForResult(intent,31);
+  }
   public static void install(Context context,File apk,UpdatePolicy policy)throws Exception {
     if(policy==null||policy.sha256.isEmpty()||!DeltaPatch.sha256(apk).equals(policy.sha256))throw new IOException("APK_HASH");
     ApkUpdate.verify(context,apk,policy.latest);
     PackageInstaller installer=context.getPackageManager().getPackageInstaller();
     for(PackageInstaller.SessionInfo previous:installer.getMySessions())
-      if(context.getPackageName().equals(previous.getAppPackageName()))throw new IOException("INSTALL_ALREADY_RUNNING");
+      if(context.getPackageName().equals(previous.getAppPackageName())) {
+        if(previous.isActive() || (Build.VERSION.SDK_INT >= 26 && previous.isSealed())) throw new IOException("INSTALL_ALREADY_RUNNING");
+        installer.abandonSession(previous.getSessionId());
+      }
     PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
     params.setAppPackageName(context.getPackageName());params.setSize(apk.length());
     if(Build.VERSION.SDK_INT>=33)params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE);

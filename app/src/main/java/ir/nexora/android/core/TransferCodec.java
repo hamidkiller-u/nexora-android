@@ -67,11 +67,11 @@ public final class TransferCodec {
   }
 
   public static List<Profile> strictProfiles(String value) throws Exception {
-    String t = value.trim();
+    String t = ImportText.clean(value);
     if (t.isEmpty()) throw new IOException("EMPTY_CONFIGS");
     List<Profile> profiles = new ArrayList<>();
-    if (t.startsWith("{") || t.contains("[Interface]") || t.matches("(?s).*\\bremote\\s+.*")) {
-      profiles.add(ExternalProfiles.parseOrV2Ray(value));
+    if (t.startsWith("{") || WireGuardConfig.document(t) || t.matches("(?s).*\\bremote\\s+.*")) {
+      profiles.add(ExternalProfiles.parseOrV2Ray(t));
       return profiles;
     }
     if (t.startsWith("[")) {
@@ -84,8 +84,8 @@ public final class TransferCodec {
       return profiles;
     }
     if (!t.contains("://")) return strictProfiles(LinkParser.unbase64(t));
-    for (String line : value.split("[\\r\\n]+|\\s+(?=(?i:vless|vmess|trojan|ss|ssh|hy2|hysteria2|tuic|dnstt)://)")) {
-      if (line.trim().isEmpty()) continue;
+    for (String line : t.split("[\\r\\n]+|\\s+(?=(?i:vless|vmess|trojan|ss|ssh|hy2|hysteria2|tuic|dnstt|wireguard|wg|anytls|hysteria|socks|socks5|socks4|http|https)://)")) {
+      if (line.trim().isEmpty() || line.trim().startsWith("#")) continue;
       profiles.add(ExternalProfiles.parseOrV2Ray(line));
     }
     if (profiles.isEmpty()) throw new IOException("EMPTY_CONFIGS");
@@ -101,7 +101,7 @@ public final class TransferCodec {
 
   public static Envelope decode(String input) throws Exception {
     if (input == null) throw new IOException("EMPTY");
-    String text = input.trim();
+    String text = ImportText.clean(input);
     if (text.length() > MAX_JSON) throw new IOException("FILE_TOO_LARGE");
     if (text.startsWith("nexora:")) {
       if (text.length() > MAX_LINK) throw new IOException("LINK_TOO_LARGE");
@@ -123,7 +123,7 @@ public final class TransferCodec {
       throw new IOException("FILE_TOO_LARGE");
     if (text.startsWith("{")) {
       JSONObject o = new JSONObject(text);
-      if (!o.has("kind") && o.has("outbounds")) {
+      if (!o.has("kind") && (o.has("outbounds") || o.has("endpoints"))) {
         Envelope raw = new Envelope();
         raw.sources.add(new Source("configs", "", input));
         return raw;
@@ -162,7 +162,7 @@ public final class TransferCodec {
       return envelope;
     }
     Envelope envelope = new Envelope();
-    boolean url = text.startsWith("https://") || text.startsWith("http://");
+    boolean url = !text.matches("(?s).*[\\r\\n].*") && (text.startsWith("https://") || text.startsWith("http://")) && !AdditionalProtocols.authenticatedHttpProxy(text);
     envelope.sources.add(new Source(url ? "subscription" : "configs", "", text));
     return envelope;
   }

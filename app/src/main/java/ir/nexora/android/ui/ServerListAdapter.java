@@ -49,7 +49,7 @@ final class ServerListAdapter extends BaseAdapter {
       profile=p;Profile selected=a.selectedProfile();boolean chosen=selected!=null&&selected.id.equals(p.id);
       boolean connected=NexoraVpnService.phase.equals("connected")&&p.id.equals(NexoraVpnService.connectedProfileId);
       String icon=CountryNames.flag(p.name);flag.setText(icon);flag.setVisibility(icon.isEmpty()?View.GONE:View.VISIBLE);flag.setContentDescription(a.countryLabel(p));
-      title.setText(CountryNames.withoutFlags(a.displayName(p)));subtitle.setText(p.protocol.toUpperCase(Locale.ROOT)+(connected?MainActivity.tx(" · متصل"," · Connected"):chosen?MainActivity.tx(" · انتخاب‌شده"," · Selected"):""));
+      title.setText(a.translateProfileNames()?CountryNames.withoutFlags(a.displayName(p)):p.name);subtitle.setText(p.protocolLabel()+(connected?MainActivity.tx(" · متصل"," · Connected"):chosen?MainActivity.tx(" · انتخاب‌شده"," · Selected"):""));
       subtitle.setTextColor(connected?MainActivity.GREEN:MainActivity.MUTED);favorite.setText(p.favorite?"★":"☆");favorite.setContentDescription(MainActivity.tx("علاقه‌مندی ","Favorite ")+p.name);
       ping.setText(a.pingLabel(p));ping.setTextColor(p.pingStatus>0?MainActivity.GOLD:MainActivity.MUTED);ping.setContentDescription(MainActivity.tx("تست پینگ ","Test ping ")+p.name);
       GradientDrawable border=a.shape(a.serverCardBackground(connected),16);if(chosen||connected)border.setStroke(a.dp(2),connected?MainActivity.GREEN:MainActivity.GOLD);setBackground(border);

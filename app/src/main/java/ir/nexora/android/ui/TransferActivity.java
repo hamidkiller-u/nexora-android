@@ -48,6 +48,7 @@ public final class TransferActivity extends Activity {
     try {
       store = Store.get(this);
       palette = new Palette(store.prefs, (getResources().getConfiguration().uiMode & 48) != 32);
+      setTheme(palette.light ? ir.nexora.android.R.style.AppTheme_Light : ir.nexora.android.R.style.AppTheme);
       receive =
           getIntent().getBooleanExtra("receive", false)
               || getIntent().hasExtra("text")
@@ -400,7 +401,7 @@ public final class TransferActivity extends Activity {
                 34));
     button(
         body,
-        tr("ورود فایل .nexora / JSON", "Import .nexora / JSON file"),
+        tr("ورود فایل پشتیبان یا کانفیگ", "Import backup or configuration file"),
         () ->
             startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT)

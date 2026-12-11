@@ -10,7 +10,11 @@ public final class SingBoxConfigBuilder {
   private SingBoxConfigBuilder() {}
 
   public static JSONObject build(Profile profile, android.content.SharedPreferences prefs) throws Exception {
-    JSONObject config = build(profile, prefs.getString("dns", "1.1.1.1"), prefs.getString("bypass", ""));
+    if(profile.protocol.equals("singbox-json"))return importedConfig(profile,prefs);
+    JSONObject config = profile.protocol.equals("wireguard")
+        ? buildWireGuard(profile, prefs.getString("dns", "1.1.1.1"), prefs.getString("bypass", ""))
+        : profile.protocol.equals("openvpn") ? OpenVpnConfigBuilder.build(profile,prefs)
+        : build(profile, prefs.getString("dns", "1.1.1.1"), prefs.getString("bypass", ""));
     config.getJSONArray("inbounds").getJSONObject(0)
         .put("listen_port", prefs.getInt("socksPort", ConfigBuilder.SOCKS_PORT))
         .put("listen", prefs.getBoolean("lan", false) ? "0.0.0.0" : "127.0.0.1");
@@ -44,6 +48,27 @@ public final class SingBoxConfigBuilder {
   }
 
   public static JSONObject build(Profile profile, String dns, String bypass) throws Exception {
+    if (AdditionalProtocols.supports(profile.protocol)) {
+      JSONObject result=baseLocalConfig(dns,bypass,"proxy");
+      result.getJSONArray("outbounds").put(0,AdditionalProtocols.outbound(profile)).put(new JSONObject().put("type","direct").put("tag","direct"));
+      if(java.util.Arrays.asList("http","https","socks4").contains(profile.protocol))result.getJSONObject("dns").getJSONArray("servers").getJSONObject(1).put("type","tcp");
+      return result;
+    }
+    if (profile.protocol.equals("wireguard")) return buildWireGuard(profile,dns,bypass);
+    if (profile.protocol.equals("ssh")) {
+      URI uri=new URI(LinkParser.normalize(profile.raw));
+      String[] auth=LinkParser.decode(uri.getRawUserInfo()).split(":",2);
+      JSONObject ssh=new JSONObject().put("type","ssh").put("tag","proxy").put("server",profile.host).put("server_port",profile.port).put("user",auth[0]);
+      if(auth.length>1)ssh.put("password",auth[1]);
+      Map<String,String> params=LinkParser.query(uri);
+      if(params.containsKey("private_key"))ssh.put("private_key",params.get("private_key"));
+      if(params.containsKey("host_key"))ssh.put("host_key",new JSONArray().put(params.get("host_key")));
+      if(params.containsKey("private_key_passphrase"))ssh.put("private_key_passphrase",params.get("private_key_passphrase"));
+      JSONObject result=baseLocalConfig(dns,bypass,"proxy");
+      result.getJSONArray("outbounds").put(0,ssh).put(new JSONObject().put("type","direct").put("tag","direct"));
+      result.getJSONObject("dns").getJSONArray("servers").getJSONObject(1).put("type","tcp");
+      return result;
+    }
     if (!profile.protocol.equals("tuic"))
       throw new IllegalArgumentException("Unsupported sing-box profile");
     URI uri = new URI(profile.raw);
@@ -122,6 +147,49 @@ public final class SingBoxConfigBuilder {
                 .put("final", "proxy")
                 .put("default_domain_resolver", "bootstrap")
                 .put("auto_detect_interface", false));
+  }
+
+  /** Convert a standard WireGuard .conf into a bundled sing-box endpoint. */
+  private static JSONObject buildWireGuard(Profile profile, String dns, String bypass) throws Exception {
+    JSONObject config=baseLocalConfig(dns,bypass,"wg-ep");
+    config.put("endpoints",new JSONArray().put(WireGuardConfig.endpoint(profile)));
+    return config;
+  }
+
+  private static JSONObject baseLocalConfig(String dns, String bypass, String finalOutbound) throws Exception {
+    org.json.JSONArray rules = new org.json.JSONArray().put(new JSONObject().put("port", 53).put("action", "hijack-dns"));
+    if (bypass != null) {
+      org.json.JSONArray domains = new org.json.JSONArray();
+      for (String item : bypass.split("[\\n,]")) if (!item.trim().isEmpty()) domains.put(item.trim().replaceFirst("^domain:", ""));
+      if (domains.length() > 0) rules.put(new JSONObject().put("domain_suffix", domains).put("outbound", "direct"));
+    }
+    return new JSONObject().put("inbounds", new org.json.JSONArray().put(new JSONObject().put("type", "socks").put("tag", "socks-in").put("listen", "127.0.0.1").put("listen_port", ConfigBuilder.SOCKS_PORT)))
+        .put("outbounds", new org.json.JSONArray().put(new JSONObject().put("type", "direct").put("tag", "direct")))
+        .put("dns", new JSONObject().put("servers", new org.json.JSONArray().put(new JSONObject().put("type", "udp").put("tag", "bootstrap").put("server", dns)).put(new JSONObject().put("type", "udp").put("tag", "remote").put("server", dns).put("detour", finalOutbound))).put("final", "remote"))
+        .put("route", new JSONObject().put("rules", rules).put("final", finalOutbound).put("default_domain_resolver", "bootstrap").put("auto_detect_interface", false));
+  }
+
+  private static JSONObject importedConfig(Profile profile,android.content.SharedPreferences prefs)throws Exception{
+    JSONObject config=new JSONObject(profile.raw);
+    // Display metadata belongs to the saved profile, not the native schema.
+    config.remove("remarks");
+    config.remove("name");
+    String listen=prefs.getBoolean("lan",false)?"0.0.0.0":"127.0.0.1";
+    JSONArray old=config.optJSONArray("inbounds");
+    java.util.Set<String> tags=new java.util.HashSet<>();
+    if(old!=null)for(int i=0;i<old.length();i++)tags.add(old.getJSONObject(i).optString("tag"));
+    String socks="nexora-socks",http="nexora-http";while(tags.contains(socks))socks+="-local";while(tags.contains(http))http+="-local";
+    config.put("inbounds",new JSONArray().put(new JSONObject().put("type","socks").put("tag",socks).put("listen",listen).put("listen_port",prefs.getInt("socksPort",ConfigBuilder.SOCKS_PORT)))
+        .put(new JSONObject().put("type","http").put("tag",http).put("listen",listen).put("listen_port",prefs.getInt("httpPort",10809))));
+    if(!config.has("route"))config.put("route",new JSONObject());
+    JSONObject route=config.getJSONObject("route");
+    JSONArray outs=config.optJSONArray("outbounds"),eps=config.optJSONArray("endpoints");
+    if(!route.has("final")){
+      JSONObject first=outs!=null&&outs.length()>0?outs.getJSONObject(0):eps.getJSONObject(0);
+      if(first.optString("tag").isEmpty())first.put("tag","nexora-imported");route.put("final",first.getString("tag"));
+    }
+    route.put("auto_detect_interface",false);
+    return config;
   }
 
   private static boolean truthy(String value) {

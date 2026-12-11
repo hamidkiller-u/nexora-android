@@ -1,39 +1,60 @@
 {
-  "latestVersionCode": 210,
+  "latestVersionCode": 213,
   "minimumVersionCode": 210,
-  "versionName": "2.5.1",
-  "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.5.1.apk",
-  "sha256": "dda872f9c725f7c3771edbf4649e7b48d4f08cdb419aba6a39ce72c57a85ff5f",
-  "notesFa": "قفل کامل آپدیت اجباری تا نصب واقعی؛ لغو نصب، بازگشت و قطع اینترنت قفل را باز نمی‌کند. نصب با تأیید صریح اندروید و حفظ فایل برای تلاش دوباره.",
-  "notesEn": "Mandatory update gate remains locked until the required build is installed, including canceled installation and app restarts. Explicit Android confirmation with verified-file retry.",
+  "versionName": "2.5.3",
+  "downloadUrl": "https://nexora.hamidgogoli.ir/downloads/Nexora-Android-2.5.3.apk",
+  "sha256": "c19dbe7de0bbc0e87f41df19529b8e371feb2e309ad901d5db46657a33916119",
+  "notesFa": "ورود دقیق‌تر ساب و فایل، موتورهای داخلی WireGuard و OpenVPN و SSH، اصلاح DNS و قطع‌و‌وصل ویجت، تم‌ها و ترجمهٔ کشورها.",
+  "notesEn": "Improved subscription and file import, built-in WireGuard/OpenVPN/SSH, TCP DNS fixes, widget reconnection, themes and country names.",
   "deltas": [
     {
       "fromVersionCode": 206,
-      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-206-210.nxd",
-      "sha256": "70c4d67b602e91ecdc84ab44ebdf30ae46eb5485d06da950d75187e815685912",
-      "size": 451655,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-206-213.nxd",
+      "sha256": "c65894a0f2e4911a0609faa95b424f42de291bd35d9d04ba49f9ebe1ab0fe715",
+      "size": 471349,
       "baseSha256": "51c561f494cd361596e8a620e7ae38df07e8c5ac7c4c10373dabfd3fe03af5c0"
     },
     {
       "fromVersionCode": 207,
-      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-207-210.nxd",
-      "sha256": "d4c0b5a9d0c955d424cb18c4999b8b49cf7a370e6c1b5bc3ec3b7cc1a09fd1ae",
-      "size": 451657,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-207-213.nxd",
+      "sha256": "5a983def8304b415e8bfe91149ad6edb3bd3299b9020bba25d83040e5913f3b3",
+      "size": 471351,
       "baseSha256": "b1194d0fa8bccdaf20bff69b6611d0c67007962b3034d9f3732b786578a5c17f"
     },
     {
       "fromVersionCode": 208,
-      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-208-210.nxd",
-      "sha256": "7095f0067328b554a4dc629609a89714949cae24bb0553ef27a46bb5cb9c5fbf",
-      "size": 451655,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-208-213.nxd",
+      "sha256": "b23ed1b7df934a637fb97b97b782ebf949247199dcd1c8386c3bc6a6781885cb",
+      "size": 471352,
       "baseSha256": "80193db2a7d89ebaef8aca7b47e1c399fd0e1863dbc6c492f855504f362fd259"
     },
     {
       "fromVersionCode": 209,
-      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-209-210.nxd",
-      "sha256": "18662c5ffae17795cd0cb88449213116079a1775b946d3ed7861badc474249f2",
-      "size": 451660,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-209-213.nxd",
+      "sha256": "0646254e297a04d538691f833af70c1bfd83de042ba35c3b92120621be96c4b1",
+      "size": 471352,
       "baseSha256": "8595b33004f7723ab5f16a49293bf0dc7741cce64fe961d4a19027f271dc8430"
+    },
+    {
+      "fromVersionCode": 210,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-210-213.nxd",
+      "sha256": "177a12c43361912cd37a2faaa3c08156060521348bfd386fd7872450630795a5",
+      "size": 471353,
+      "baseSha256": "dda872f9c725f7c3771edbf4649e7b48d4f08cdb419aba6a39ce72c57a85ff5f"
+    },
+    {
+      "fromVersionCode": 211,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-211-213.nxd",
+      "sha256": "14f43bab0662b554cbc038b26fddfb8c5e5ed41dd10ee0c8adf587a8984b41e2",
+      "size": 471245,
+      "baseSha256": "20ddb6f011216d23236364567f41431277e77dffce3e18a3fe93f45ef92e1240"
+    },
+    {
+      "fromVersionCode": 212,
+      "url": "https://nexora.hamidgogoli.ir/downloads/Nexora-delta-212-213.nxd",
+      "sha256": "67191f3b1178977470a20b59ff26729c95913dc53a1d1f12d0c2f1199a83be07",
+      "size": 468462,
+      "baseSha256": "07fe3067cf4296d31fc2c68ba9e7c5dbc36dbf4350306abaab0a52c77675fac3"
     }
   ]
 }

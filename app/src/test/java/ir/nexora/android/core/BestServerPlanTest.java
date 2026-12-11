@@ -15,7 +15,7 @@ public class BestServerPlanTest {
     assertEquals(Arrays.asList(fast,slow),BestServerPlan.rank(Arrays.asList(slow,stale,udp,untested,fast),results));
   }
   @Test public void nativeProtocolsOnlyAndNoWorkingServerReturnsEmpty() {
-    Profile external=profile("external","wireguard"),failed=profile("failed","vless");
+    Profile external=profile("external","unsupported"),failed=profile("failed","vless");
     Map<String,Integer> results=new HashMap<>();results.put(external.id,1);results.put(failed.id,-1);
     assertTrue(BestServerPlan.rank(Arrays.asList(external,failed),results).isEmpty());
   }

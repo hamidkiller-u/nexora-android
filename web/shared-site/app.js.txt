@@ -1,7 +1,8 @@
 "use strict";
 const translations = {
   en: {
-    androidUpdateNote: "Batch configurations in one group, plus a connection widget. Future compatible updates can download changes inside the app after this first full upgrade.",
+    androidPlatformTitle: "Android version",
+    androidUpdateNote: "Structured profile editing without disconnecting, a recycled fast server list, and right-side country flags. Builds206 and207 update in-app with a small changes package.",
     teaserTitle: "Nexora in 30 seconds",
     teaserBody: "QR Sync, server ping, app routing and themes. See Nexora Android in action.",
     sourceDownload: "Download application and GPL sources ↙",
@@ -15,8 +16,8 @@ const translations = {
       "Manage your connections with Nexora. On your phone today, and soon on your desktop. Add your configuration, choose a server, and connect with one tap.",
     downloadAndroid: "Download for Android",
     windowsHero: "Windows · Coming soon",
-    githubDownload: "Get it on GitHub (sign-in required)",
-    releaseNote: "Version 2.4.0 · Android 7+ · ARM",
+    githubDownload: "Download Android from GitHub ↗",
+    releaseNote: "Version 2.5.1 · Android 7+ · ARM",
     heroProof:
       "Your servers. Your choice.\nOne simple home for every connection.",
     tagControl: "Control in one tap",
@@ -43,7 +44,7 @@ const translations = {
       "Import from clipboard, QR, file or a subscription. Multi-profile transfers stay together in one configuration group.",
     f3Title: "Choose with a little more clarity",
     f3Body:
-      "Measure HTTPS response through the configuration itself. Compare latency, failed requests and download throughput separately, then choose a verified connection.",
+      "Test response time through each configuration and see the result in milliseconds. Choose a reachable connection with a lower ping.",
     f4Title: "Decide what goes where",
     f4Body:
       "Choose direct routes for specific apps and domains, select your DNS, and optionally route Iranian destinations directly.",
@@ -65,9 +66,9 @@ const translations = {
     downloadOverline: "READY FOR YOUR NEXT CONNECTION",
     downloadTitle: "Take Nexora with you.",
     downloadIntro: "Android for now. A Windows version is in the works.",
-    androidRelease: "Version 2.4.0",
+    androidRelease: "Version 2.5.1",
     androidDetails:
-      "Version 2.4.0 · Android 7 or newer\nARM64 & ARMv7 · APK package",
+      "Version 2.5.1 · Android 7 or newer\nARM64 & ARMv7 · APK package",
     directDownload: "Download APK directly",
     androidInstallNote:
       "One APK for ARM64 and ARMv7. Confirm installation with Android.",
@@ -81,9 +82,9 @@ const translations = {
     q1: "Does Nexora include VPN servers?",
     a1: "Nexora is a connection management client. It does not include ready-made servers or sell subscriptions. You will need a valid configuration or subscription link from your own provider.",
     q2: "Can I update my old installation directly?",
-    a2: "Builds 203 and later upgrade with the same signing certificate. Version 2.4.0 adds in-app delta updates for future compatible releases. The first upgrade to 2.4.0 is a full APK. Export profiles before replacing the original 1.0.1, which used a different signing key.",
+    a2: "Builds203 and later share the signing certificate. Builds206,207,208 and209 must update to210 using an exact changes package. Verified downloads are reused. Android may still require installation or scan confirmation; unattended installation is not guaranteed.",
     q3: "What does the latency number actually measure?",
-    a3: "Quick ping measures TCP endpoint latency. Best-server selection separately checks traffic through the configuration; a low endpoint ping alone does not prove internet access.",
+    a3: "Ping the list concurrently, then try successful endpoints in ascending latency order. Failed connection checks move to the next candidate. UDP-only configurations require a real connection check; TCP ping alone does not prove internet access.",
     q4: "Are other platforms on the way?",
     a4: "The Android download is available on this page for now. A Windows version is being prepared and will be added here when it is ready.",
     syncTitle: "From phone to Windows.\nFrom Windows to phone.",
@@ -98,28 +99,34 @@ const translations = {
   },
 };
 Object.assign(translations.en, {
+  "windowsVersion": "NEXORA FOR WINDOWS / 0.9.18",
+  "windowsSource": "Download Windows source",
+  "winBatchTitle": "Manual configurations, separate from subscriptions",
+  "winBatchBody": "Import a single link or WireGuard/OpenVPN file. Manual configurations stay separate from online subscriptions, and WireGuard profiles are validated before saving.",
+  "winUpdateTitle": "Small updates, inside Nexora",
+  "winUpdateBody": "Upgrade to 0.9.18 is required for earlier versions. Compatible updates download verified changed files and preserve settings and configurations.",
   "navWindows": "Windows",
   "windowsHero": "Download for Windows",
   "downloadIntro": "Download Nexora for Android and Windows.",
   "heroDescription": "Your configurations and subscriptions, in one place. Choose a server and connect your way — on your phone, and now on Windows.",
   "q4": "Is the Windows version available?",
-  "a4": "Yes. Nexora for Windows 0.9.3 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
-  "windowsReady": "Available · 0.9.3",
+  "a4": "Yes. Nexora for Windows 0.9.18 is available for Windows 10 and 11, with separate 64-bit and 32-bit installers.",
+  "windowsReady": "Available · 0.9.18",
   "windowsDetails": "Windows 10 and 11\nSelf-contained installer · x64 and x86",
   "windowsX64": "Download 64-bit",
   "windowsX86": "Download 32-bit",
   "windowsGithub": "Features and guide on GitHub ↗",
   "windowsNote": "Choose 64-bit for most PCs. Run the EXE and follow the installation steps.",
   "winTitle": "Your connection.\nNow on your desktop.",
-  "winIntro": "One home for configurations, subscriptions and connections. Make it yours with themes, latency-based server selection, and QR, link or file transfers.",
+  "winIntro": "One home for configurations, subscriptions and connections. Make it yours with themes, HTTP ping testing, and QR, link or file transfers.",
   "winGet": "Download for Windows",
   "winWatch": "30 seconds with Nexora for Windows",
   "winQrTitle": "Take your configs with you",
   "winQrBody": "Move selected configurations, groups or subscriptions between compatible devices with a QR code, link or file. No shared network needed.",
-  "winPingTitle": "Choose by latency",
-  "winPingBody": "Measure connection latency. Best selects the reachable server with the lowest ping.",
+  "winPingTitle": "Test ping",
+  "winPingBody": "Test one server or a selection, see results immediately and cancel the queue. Choose lower-ping-first, name or server order.",
   "winThemeTitle": "Make it yours",
-  "winThemeBody": "Multiple themes, six server layouts, and Persian and English interfaces. A clear view that fits your style.",
+  "winThemeBody": "Multiple themes and six server layouts, with Persian and English interfaces. Server-name translation preserves links and email addresses.",
   "winModeTitle": "Choose your connection mode",
   "winModeBody": "Use System Proxy or whole-system TUN, with DNS settings and routing rules for your connection.",
   "winStart": "FROM INSTALLATION TO CONNECTION",
@@ -131,6 +138,8 @@ const persian = {};
 document.querySelectorAll("[data-i18n]").forEach((el) => {
   persian[el.dataset.i18n] = el.innerHTML;
 });
+Object.assign(translations.en, {"androidFeatureTitle": "See the features inside the app", "androidFeatureIntro": "Actual Android screens with demo data. Bring your own valid configurations and servers.", "afImportTitle": "Preview subscriptions and files", "afImport": "Import links, QR, WireGuard/OpenVPN files and mixed protocol sources. Preview and confirm before adding.", "afManageTitle": "Manage and edit profiles", "afManage": "Search, favourites, groups and individual or batch latency checks. Edit without interrupting the current connection.", "afEngineTitle": "Built-in engines", "afEngine": "Built-in WireGuard, OpenVPN, SSH, TUIC and AnyTLS, alongside Xray and DNSTT. No separate VPN client installation.", "afRouteTitle": "Apps and custom DNS", "afRoute": "Exclude selected apps from VPN and configure DNS or direct domains for the next connection.", "afSyncTitle": "QR Sync and subscription info", "afSync": "Transfer selected items between compatible clients. View provider quota and expiry when supplied.", "afStyleTitle": "Eleven themes and connection controls", "afStyle": "Persian and English, light and dark. Connect with a widget or notification and view traffic counters.", "androidChangesTitle": "2.5.3 changes and validation", "androidChanges": "Fixed HTTPS classification, mixed files, WireGuard, blank labels, TCP DNS and widget reconnection. 105 unit tests, 226 UI checks, 57 import checks and 116 TUN checks passed. Android ARM Xray and physical-phone execution remain unverified.", "androidProtocolStatus": "Detailed protocol status ↗", "androidRelease": "Version 2.5.3 · build213", "androidDetails": "Version 2.5.3 · Android 7 or newer\nARM64 & ARMv7 · complete APK", "androidUpdateNote": "Subscription/file preview, built-in WireGuard/OpenVPN/SSH, QR Sync, complete editing, widget controls and eleven themes. Version 2.5.3 / build213.", "releaseNote": "Version 2.5.3 · Android 7+ · ARM", "teaserTitle": "Real Nexora features", "teaserBody": "Actual interface: import, editing, QR Sync, app routing, DNS and themes. 50 seconds with labelled demo data.", "a2": "Compatible builds use an exact verified changes package; otherwise download the complete APK. Android may require installation confirmation. The release uses the same signing certificate as previous versions."});
+
 function setLanguage(language) {
   const english = language === "en";
   document.documentElement.lang = english ? "en" : "fa";
@@ -159,8 +168,8 @@ function setLanguage(language) {
     english ? "تغییر زبان به فارسی" : "Switch to English",
   );
   document.querySelector('meta[name="description"]').content = english
-    ? "Nexora for Android and Windows. Download Windows 0.9.3 for x64 and x86, watch the Windows teaser, and manage your connections."
-    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۳ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
+    ? "Nexora for Android and Windows. Download Windows 0.9.18 for x64 and x86, watch the Windows teaser, and manage your connections."
+    : "نکسورا برای اندروید و ویندوز؛ دانلود ویندوز ۰.۹.۱۸ در نسخه‌های ۳۲ و ۶۴ بیتی و تماشای تیزر معرفی.";
   document.title = english
     ? "Nexora — Your connection. Your way."
     : "Nexora — اتصال، به سبک تو";

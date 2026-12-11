@@ -13,7 +13,26 @@ public final class Profile {
   public volatile boolean pingVerified;
 
   public boolean external() {
-    return protocol.equals("openvpn") || protocol.equals("wireguard") || protocol.equals("ssh");
+    return !nativeExecutable();
+  }
+
+  /** Protocols that can be executed by Nexora without handing off to another app. */
+  public boolean nativeExecutable() {
+    return java.util.Arrays.asList("vless","vmess","trojan","ss","hysteria2","tuic","dnstt","json","wireguard","openvpn","ssh","singbox-json","anytls","hysteria","socks","socks5","socks4","http","https").contains(protocol);
+  }
+
+  public boolean usesSingBox() { return java.util.Arrays.asList("tuic","wireguard","openvpn","ssh","singbox-json","anytls","hysteria","socks","socks5","socks4","http","https").contains(protocol); }
+
+  public String protocolLabel() {
+    if(protocol.equals("json")||protocol.equals("singbox-json"))try{
+      JSONObject config=new JSONObject(raw);org.json.JSONArray entries=config.optJSONArray("outbounds");
+      if(entries==null||entries.length()==0)entries=config.optJSONArray("endpoints");
+      if(entries!=null)for(int i=0;i<entries.length();i++){
+        JSONObject entry=entries.getJSONObject(i);String type=entry.optString("protocol",entry.optString("type"));
+        if(!java.util.Arrays.asList("direct","freedom","block","blackhole","dns","selector","urltest").contains(type)&&!type.isEmpty())return type.toUpperCase(java.util.Locale.ROOT);
+      }
+    }catch(Exception ignored){}
+    return protocol.equals("json")||protocol.equals("singbox-json")?"CUSTOM":protocol.toUpperCase(java.util.Locale.ROOT);
   }
 
   public Profile(String raw, String name, String protocol, String host, int port) {

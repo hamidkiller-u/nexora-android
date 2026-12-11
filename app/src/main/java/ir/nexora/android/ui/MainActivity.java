@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
       new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-          if (i.getBooleanExtra("subscriptionsUpdated", false) && page.equals("servers")) render(); else updateStatus();
+          if (i.getBooleanExtra("subscriptionsUpdated", false)) render(); else updateStatus();
         }
       };
   private final Runnable ticker =
@@ -109,9 +109,8 @@ public final class MainActivity extends Activity {
     Language.load(this);
     render();
     if (!store.prefs.contains("language") && !updateRequired()) handler.post(this::chooseLanguage);
-    else handleIntent(getIntent());
+    else { handleIntent(getIntent()); handler.post(()->offerBatterySetup()); }
     handler.post(() -> checkUpdates(false));
-    handler.post(ticker);
     if (store.prefs.contains("language")) {
       handler.postDelayed(
           () -> {
@@ -170,6 +169,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onStart() {
     super.onStart();
+    handler.removeCallbacks(ticker);handler.post(ticker);
     IntentFilter f = new IntentFilter(NexoraVpnService.CHANGED);
     if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
     else registerReceiver(receiver, f);
@@ -178,6 +178,7 @@ public final class MainActivity extends Activity {
 
   @Override
   protected void onStop() {
+    handler.removeCallbacks(ticker);
     if (registered) {
       unregisterReceiver(receiver);
       registered = false;
@@ -330,7 +331,7 @@ public final class MainActivity extends Activity {
   }
 
   boolean motionEnabled() {
-    return Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled();
+    return store.prefs.getBoolean("animations",true) && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
   }
 
   void pageForTest(String name) {
@@ -384,6 +385,7 @@ public final class MainActivity extends Activity {
   void home() {
     header("Nexora", Language.t("حالت VPN"));
     JSONObject g = store.activeGroup();
+    JSONObject quotaGroup=g!=null&&!g.optString("url").isEmpty()?g:null;
     Profile selected = store.selected();
     LinearLayout subscription = card(), line = row();
     IconView refresh = new IconView(this, "refresh", GOLD);
@@ -395,7 +397,7 @@ public final class MainActivity extends Activity {
         });
     line.addView(refresh, new LinearLayout.LayoutParams(dp(38), dp(38)));
     LinearLayout info = column();
-    String groupName = g != null ? g.optString("name") : Language.t("اشتراک و کانفیگ‌ها");
+    String groupName = g != null ? groupDisplayName(g) : Language.t("اشتراک و کانفیگ‌ها");
     TextView title = text(groupName, 16, INK, true);
     right(title);
     info.addView(title);
@@ -406,7 +408,7 @@ public final class MainActivity extends Activity {
             ? Language.t("برای شروع، اشتراک یا کانفیگ اضافه کنید")
             : count
                 + tx(" سرور • ", " servers · ")
-                + (g == null ? Language.t("کانفیگ شخصی") : relative(g.optLong("updated")));
+                + (quotaGroup == null ? Language.t("کانفیگ شخصی") : relative(g.optLong("updated")));
     TextView summary = text(subtitle, 12, MUTED, false);
     right(summary);
     info.addView(summary);
@@ -419,8 +421,8 @@ public final class MainActivity extends Activity {
     line.addView(badge, bp);
     subscription.addView(line);
     gap(subscription, 14);
-    long total = g == null ? 0 : g.optLong("total"),
-        used = g == null ? 0 : g.optLong("upload") + g.optLong("download");
+    long total = quotaGroup == null ? 0 : quotaGroup.optLong("total"),
+        used = SubscriptionMetadata.used(quotaGroup);
     ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
     bar.setMax(1000);
     bar.setProgress(total > 0 ? (int) Math.min(1000, used * 1000.0 / total) : 0);
@@ -430,20 +432,13 @@ public final class MainActivity extends Activity {
     subscription.addView(bar, new LinearLayout.LayoutParams(-1, dp(7)));
     gap(subscription, 9);
     LinearLayout usage = row();
-    long expire = g == null ? 0 : g.optLong("expire");
-    String left =
-        expire == 0
-            ? Language.t("بدون تاریخ انقضا")
-            : Math.max(0, (expire - System.currentTimeMillis() / 1000 + 86399) / 86400)
-                + tx(" روز مانده", " days left");
+    String left = quotaGroup==null?"":SubscriptionMetadata.expiry(quotaGroup,System.currentTimeMillis()/1000,Language.english);
     TextView expiry = text(left, 12, MUTED, false);
     expiry.setGravity(Gravity.LEFT);
     weighted(usage, expiry);
     TextView volume =
         text(
-            total > 0
-                ? "\u2066" + bytes(used) + "\u2069 از \u2066" + bytes(total) + "\u2069"
-                : Language.t("حجم اعلام نشده"),
+            SubscriptionMetadata.volume(quotaGroup,Language.english),
             12,
             INK,
             false);
@@ -493,7 +488,7 @@ public final class MainActivity extends Activity {
     gap(server,8);LinearLayout serverRow=row();
     TextView ping=actionButton(qualityText(selected),()->{if(selected==null)importDialog("");else ping(false);});
     weighted(serverRow,ping);
-    TextView protocol=text(selected==null?"＋":selected.protocol.toUpperCase(Locale.ROOT),12,GOLD,true);
+    TextView protocol=text(selected==null?"＋":selected.protocolLabel(),12,GOLD,true);
     protocol.setGravity(Gravity.CENTER);protocol.setPadding(dp(16),dp(10),dp(16),dp(10));serverRow.addView(protocol);
     server.addView(serverRow);
     server.setOnClickListener(v->{page="servers";render();});body.addView(server);
@@ -566,8 +561,8 @@ public final class MainActivity extends Activity {
       toast(tx("ابتدا تست را متوقف کنید", "Stop the quality test first"));
       return;
     }
-    if (store.selected() != null && store.selected().external()) {
-      openExternal(store.selected());
+    if (store.selected() != null && !store.selected().nativeExecutable()) {
+      toast(tx("این قالب کانفیگ هنوز پشتیبانی نمی‌شود", "This profile format is not supported yet"));
       return;
     }
     if (updateRequired()) {
@@ -578,9 +573,30 @@ public final class MainActivity extends Activity {
       importDialog("");
       return;
     }
+    Profile selected=store.selected();
+    if(offerBatterySetup())return;
+    if(selected.protocol.equals("openvpn") && OpenVpnConfigBuilder.needsCredentials(selected)
+        && (store.prefs.getString("openvpn-user:"+selected.id,"").isEmpty() || store.prefs.getString("openvpn-pass:"+selected.id,"").isEmpty())) {
+      openVpnCredentials(selected); return;
+    }
     Intent consent = store.prefs.getString("connectionMode","tun").equals("proxy") ? null : VpnService.prepare(this);
     if (consent != null) startActivityForResult(consent, 10);
     else startVpn();
+  }
+
+  void openVpnCredentials(Profile profile) {
+    LinearLayout fields=column();fields.setPadding(dp(24),dp(12),dp(24),dp(12));
+    EditText user=input(tx("نام کاربری", "Username"),store.prefs.getString("openvpn-user:"+profile.id,""),false),
+        password=input(tx("رمز عبور", "Password"),"",false);
+    password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    fields.addView(user);gap(fields,8);fields.addView(password);
+    AlertDialog dialog=new AlertDialog.Builder(this).setTitle(tx("اطلاعات ورود OpenVPN","OpenVPN login")).setView(fields)
+        .setPositiveButton(tx("ذخیره و اتصال","Save and connect"),null).setNegativeButton(tx("لغو","Cancel"),null).create();
+    dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
+      if(user.getText().toString().trim().isEmpty()||password.getText().length()==0){user.setError(tx("نام کاربری و رمز لازم است","Username and password are required"));return;}
+      store.prefs.edit().putString("openvpn-user:"+profile.id,user.getText().toString().trim()).putString("openvpn-pass:"+profile.id,password.getText().toString()).apply();
+      dialog.dismiss();toggleVpn();
+    }));dialog.show();
   }
 
   AlertDialog disconnectDialog() {
@@ -601,6 +617,10 @@ public final class MainActivity extends Activity {
     if (updateRequired()) {
       showUpdate();
       return;
+    }
+    if(offerBatterySetup())return;
+    if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!store.prefs.getBoolean("connectionNotificationAsked",false)){
+      store.prefs.edit().putBoolean("connectionNotificationAsked",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},213);return;
     }
     Intent intent = new Intent(this, NexoraVpnService.class);
     if (pendingBest) {
@@ -689,12 +709,13 @@ public final class MainActivity extends Activity {
     return e;
   }
 
-  void rawImportDialog(String initial) {
+  AlertDialog rawImportDialog(String initial) {
     LinearLayout box = column();
     box.setPadding(dp(20), dp(8), dp(20), dp(4));
     EditText name = input(tx("نام گروه (اختیاری)", "Group name (optional)"), "", false),
         value =
-            input(Language.t("لینک اشتراک، کانفیگ یا JSON"), initial == null ? "" : initial, true);
+            input(tx("لینک اشتراک یا کانفیگ","Subscription or configuration"), initial == null ? "" : initial, true);
+    name.setTag("import:name");value.setTag("import:value");
     box.addView(name);
     gap(box, 10);
     box.addView(value);
@@ -720,12 +741,8 @@ public final class MainActivity extends Activity {
                 .getButton(-1)
                 .setOnClickListener(
                     v -> {
-                      String raw = value.getText().toString().trim();
-                      if (!raw.contains("\n") && (raw.startsWith("https://") || raw.startsWith("http://"))) {
-                        if (!raw.startsWith("https://")) {
-                          value.setError(Language.t("اشتراک باید HTTPS باشد"));
-                          return;
-                        }
+                      String raw = ImportText.clean(value.getText().toString());
+                      if (!raw.contains("\n") && (raw.startsWith("https://") || raw.startsWith("http://")) && !AdditionalProtocols.authenticatedHttpProxy(raw)) {
                         dialog.dismiss();
                         fetch(raw, name.getText().toString(), null);
                       } else {
@@ -745,6 +762,7 @@ public final class MainActivity extends Activity {
                       }
                     }));
     dialog.show();
+    return dialog;
   }
 
   void fetch(String url, String name, String id) {
@@ -811,8 +829,8 @@ public final class MainActivity extends Activity {
     synchronized(store) { groups = new ArrayList<>(store.groups); }
     for (JSONObject group : groups) {
       long count = store.snapshot().stream().filter(p -> p.group.equals(group.optString("id"))).count();
-      setting(cards, group.optString("name", tx("اشتراک بدون نام", "Unnamed subscription")),
-          count + tx(" سرور · ", " servers · ") + relative(group.optLong("updated")),
+      setting(cards, groupDisplayName(group),
+          count + tx(" سرور", " servers") + (group.optString("url").isEmpty()?"": " · "+relative(group.optLong("updated"))+"\n"+SubscriptionMetadata.volume(group,Language.english)+" · "+SubscriptionMetadata.expiry(group,System.currentTimeMillis()/1000,Language.english)),
           () -> { dialog.dismiss(); groupActions(group); });
     }
     if (groups.isEmpty()) {
@@ -837,7 +855,7 @@ public final class MainActivity extends Activity {
     options.add(tx("کپی همهٔ کانفیگ‌های گروه","Copy all group configurations"));actions.add(()->copyGroupConfigs(g));
     options.add(remote?tx("حذف ساب و سرورهایش","Delete subscription & its servers"):tx("حذف گروه و سرورهایش","Delete group & its servers"));
     actions.add(()->confirm(tx("این گروه و سرورهای آن حذف شوند؟","Delete this group and its servers?"),()->deleteGroup(g)));
-    return new AlertDialog.Builder(this).setTitle(g.optString("name"))
+    return new AlertDialog.Builder(this).setTitle(groupDisplayName(g))
         .setItems(options.toArray(new String[0]),(d,index)->actions.get(index).run()).setNegativeButton(tx("بستن","Close"),null).show();
   }
 
@@ -957,7 +975,7 @@ public final class MainActivity extends Activity {
   String selectedGroupName() {
     if(serverGroup.equals("all")) return tx("همه سرورها", "All servers");
     if(serverGroup.equals("manual")) return tx("دستی", "Manual");
-    synchronized(store){for(JSONObject g:store.groups)if(g.optString("id").equals(serverGroup))return g.optString("name");}
+    synchronized(store){for(JSONObject g:store.groups)if(g.optString("id").equals(serverGroup))return groupDisplayName(g);}
     return tx("همه سرورها", "All servers");
   }
 
@@ -965,7 +983,7 @@ public final class MainActivity extends Activity {
     LinearLayout choices=column();choices.setPadding(dp(18),dp(12),dp(18),dp(12));
     java.util.List<String> ids=new ArrayList<>(Arrays.asList("all","manual"));
     java.util.List<String> names=new ArrayList<>(Arrays.asList(tx("همه سرورها", "All servers"),tx("دستی", "Manual")));
-    synchronized(store){for(JSONObject g:store.groups){ids.add(g.optString("id"));names.add(g.optString("name"));}}
+    synchronized(store){for(JSONObject g:store.groups){ids.add(g.optString("id"));names.add(groupDisplayName(g));}}
     ScrollView scroll=new ScrollView(this);scroll.addView(choices);
     AlertDialog dialog=new AlertDialog.Builder(this).setTitle(tx("انتخاب لیست سرورها", "Choose server list")).setView(scroll).setNegativeButton(tx("بستن", "Close"),null).create();
     for(int i=0;i<ids.size();i++){
@@ -988,7 +1006,7 @@ public final class MainActivity extends Activity {
   String pingLabel(Profile p) {
     if(QuickPing.RUNNING.contains(p.id))return p.id.equals(QuickPing.currentId)?tx("در حال سنجش…", "Measuring…"):tx("در صف…", "Queued…");
     if(p.pingStatus>0)return p.pingStatus+" ms";
-    return p.pingStatus==-2?tx("کلاینت خارجی", "External client"):p.pingStatus==-1?tx("بی‌پاسخ ↻", "Timeout ↻"):tx("پینگ ↻", "Ping ↻");
+    return p.pingStatus==-2?tx("قالب پشتیبانی‌نشده", "Unsupported format"):p.pingStatus==-1?tx("بی‌پاسخ ↻", "Timeout ↻"):tx("پینگ ↻", "Ping ↻");
   }
 
   void pingProfile(Profile p) {
@@ -1131,6 +1149,10 @@ public final class MainActivity extends Activity {
     }
   }
 
+  boolean translateProfileNames() { return store.prefs.getBoolean("translateNames",true); }
+
+  String groupDisplayName(JSONObject group){return CountryNames.label(group.optString("name",tx("اشتراک بدون نام","Unnamed subscription")),translateProfileNames(),Language.english);}
+
   String displayName(Profile p) {
     return CountryNames.label(p.name, store.prefs.getBoolean("translateNames", true), Language.english);
   }
@@ -1184,7 +1206,7 @@ public final class MainActivity extends Activity {
     }
     java.util.List<Profile> profiles = new ArrayList<>();
     for (Profile p : store.snapshot())
-      if (!p.external()
+      if (p.nativeExecutable()
           && (serverGroup.equals("all") || p.group.equals(serverGroup))
           && (!favoritesOnly || p.favorite)) profiles.add(p);
     if (profiles.isEmpty()) {
@@ -1245,15 +1267,15 @@ public final class MainActivity extends Activity {
       return;
     }
     Profile nativeProfile =
-        store.snapshot().stream().filter(p -> !p.external()).findFirst().orElse(null);
+        store.snapshot().stream().filter(Profile::nativeExecutable).findFirst().orElse(null);
     if (nativeProfile == null) {
       toast(
           tx(
-              "برای بهترین سرور، کانفیگ V2Ray اضافه کنید",
-              "Add a V2Ray profile to find the best server"));
+              "ابتدا کانفیگ قابل اتصال اضافه کنید",
+              "Add a supported connection profile first"));
       return;
     }
-    if (store.selected() == null || store.selected().external()) store.select(nativeProfile);
+    if (store.selected() == null || !store.selected().nativeExecutable()) store.select(nativeProfile);
     if (running()) {
       if (updateRequired()) { showUpdate(); return; }
       startService(new Intent(this, NexoraVpnService.class).setAction(NexoraVpnService.BEST));
@@ -1279,6 +1301,7 @@ public final class MainActivity extends Activity {
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             != android.content.res.Configuration.UI_MODE_NIGHT_YES;
     palette = new Palette(store.prefs, systemLight);
+    setTheme(palette.light ? ir.nexora.android.R.style.AppTheme_Light : ir.nexora.android.R.style.AppTheme);
     BG = palette.bg;
     CARD = palette.card;
     GOLD = palette.accent;
@@ -1332,6 +1355,7 @@ public final class MainActivity extends Activity {
     Language.load(this);
     render();
     handleIntent(getIntent());
+    handler.post(()->offerBatterySetup());
   }
 
   String qualityText(Profile p) {
@@ -1341,9 +1365,6 @@ public final class MainActivity extends Activity {
   }
 
   java.util.List<Profile> parseImports(String raw) throws Exception {
-    String t = raw.trim();
-    if (t.startsWith("ssh://") || t.contains("[Interface]") || t.matches("(?s).*\\bremote\\s+.*"))
-      return new ArrayList<>(Collections.singletonList(ExternalProfiles.parseOrV2Ray(t)));
     return LinkParser.parseList(raw);
   }
 
@@ -1407,7 +1428,7 @@ public final class MainActivity extends Activity {
         content,
         "servers",
         tx("فایل کانفیگ", "Configuration file"),
-        "JSON · TXT · .nexora",
+        tx("فایل کانفیگ یا نسخهٔ پشتیبان","Configuration or backup file"),
         () ->
             startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -1421,10 +1442,10 @@ public final class MainActivity extends Activity {
         tx("آدرس، پورت، امنیت و انتقال", "Address, port, security and transport"),
         this::manualProfile);
     addImportChoice(content, "servers", tx("فایل OpenVPN یا WireGuard", "OpenVPN or WireGuard file"),
-        tx("ذخیره فایل؛ اجرا در برنامه OpenVPN یا WireGuard نصب‌شده", "Save a file; run with an installed OpenVPN or WireGuard app"),
+        tx("واردکردن فایل و اتصال مستقیم در Nexora", "Import and connect directly in Nexora"),
         () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), 12));
     addImportChoice(content, "settings", "SSH",
-        tx("مشخصات SSH؛ ذخیره و بازکردن با برنامه SSH، بدون موتور داخلی", "SSH credentials; save and open in an SSH app, no built-in engine"), this::sshImportDialog);
+        tx("تونل SSH با موتور داخلی Nexora", "SSH tunnel through Nexora’s built-in engine"), this::sshImportDialog);
     ScrollView sheetScroll = new ScrollView(this);
     sheetScroll.addView(content);
     Dialog d = new Dialog(this);
@@ -1632,49 +1653,6 @@ public final class MainActivity extends Activity {
     return s;
   }
 
-  void openExternal(Profile p) {
-    new AlertDialog.Builder(this)
-        .setTitle(p.protocol.toUpperCase(Locale.ROOT))
-        .setMessage(
-            tx(
-                "این کانفیگ در Nexora ذخیره شده است. برای اجرای این پروتکل، آن را با کلاینت سازگار"
-                    + " نصب‌شده باز کن. موتور داخلی این نسخه مخصوص V2Ray است.",
-                "This profile is saved in Nexora. Open it with an installed compatible client. This"
-                    + " release's built-in engine runs V2Ray protocols."))
-        .setPositiveButton(
-            tx("باز کردن با…", "Open with…"),
-            (d, w) -> {
-              try {
-                if (p.protocol.equals("ssh")) {
-                  startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(p.raw)));
-                  return;
-                }
-                File dir = new File(getCacheDir(), "exports");
-                dir.mkdirs();
-                String name = p.protocol.equals("wireguard") ? "Nexora.conf" : "Nexora.ovpn";
-                try (FileOutputStream out = new FileOutputStream(new File(dir, name))) {
-                  out.write(p.raw.getBytes("UTF-8"));
-                }
-                android.net.Uri uri =
-                    android.net.Uri.parse("content://" + getPackageName() + ".profiles/" + name);
-                startActivity(
-                    Intent.createChooser(
-                        new Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(
-                                uri,
-                                p.protocol.equals("openvpn")
-                                    ? "application/x-openvpn-profile"
-                                    : "application/octet-stream")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                        tx("انتخاب کلاینت", "Choose client")));
-              } catch (Exception e) {
-                toast(tx("کلاینت سازگار نصب نیست", "No compatible client is installed"));
-              }
-            })
-        .setNegativeButton(tx(Language.t("انصراف"), "Cancel"), null)
-        .show();
-  }
-
   void renderSettings() {
     header(tx(Language.t("تنظیمات"), "Settings"), tx("تنظیمات برنامه و اتصال", "App and connection preferences"));
     ScrollView scroll = new ScrollView(this);
@@ -1848,7 +1826,7 @@ public final class MainActivity extends Activity {
         setting(
             list,
             tx("افزودن اتصال", "Add connection"),
-            tx("کد QR، کلیپ‌بورد، فایل یا اتصال با کلاینت سازگار", "QR code, clipboard, file or compatible external client"),
+            tx("کد QR، کلیپ‌بورد و فایل کانفیگ", "QR code, clipboard and profile files"),
             () -> importDialog(""));
         toggle(
             list,
@@ -2208,6 +2186,10 @@ public final class MainActivity extends Activity {
 
   void batterySettings() {
     try {
+      PowerManager power=getSystemService(PowerManager.class);
+      if(power!=null&&!power.isIgnoringBatteryOptimizations(getPackageName())){
+        startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,android.net.Uri.parse("package:"+getPackageName())));return;
+      }
       startActivity(
           new Intent(
               Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -2227,6 +2209,17 @@ public final class MainActivity extends Activity {
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 android.net.Uri.parse("package:" + getPackageName()));
     startActivity(i);
+  }
+
+  boolean offerBatterySetup(){
+    if(store.prefs.getBoolean("batteryPromptShown",false)||updateRequired())return false;
+    PowerManager power=getSystemService(PowerManager.class);
+    if(power!=null&&power.isIgnoringBatteryOptimizations(getPackageName()))return false;
+    store.prefs.edit().putBoolean("batteryPromptShown",true).apply();
+    new AlertDialog.Builder(this).setTitle(tx("جلوگیری از قطع اتصال","Keep the connection active"))
+        .setMessage(tx("برای قطع‌نشدن VPN با خاموش‌شدن صفحه، محدودیت باتری Nexora را بردارید. در تنظیمات باتری گوشی حالت «بدون محدودیت / Unrestricted» را انتخاب کنید.","Allow Nexora to run without battery restrictions so the VPN can stay connected when the screen turns off. Select Unrestricted in your phone's battery settings."))
+        .setPositiveButton(tx("تنظیم باتری","Battery settings"),(d,w)->batterySettings())
+        .setNegativeButton(tx("بعداً","Later"),null).show();return true;
   }
 
   void testCurrent() {
@@ -2320,6 +2313,10 @@ public final class MainActivity extends Activity {
   }
 
   void installUpdate() {
+    installUpdate(false);
+  }
+
+  void installUpdate(boolean retrySession) {
     if(pendingApk==null || !pendingApk.isFile())return;
     android.content.SharedPreferences installation=getSharedPreferences(UpdateInstaller.PREFS,MODE_PRIVATE);
     if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!installation.getBoolean("notificationAsked",false)){
@@ -2332,12 +2329,26 @@ public final class MainActivity extends Activity {
         .setNegativeButton(tx("بعداً", "Later"),null).show();return;
     }
     File apk=pendingApk;UpdatePolicy policy=updatePolicy;
+    String previousFailure=UpdateInstaller.lastFailure(this);
+    if(!retrySession && policy!=null && !previousFailure.isEmpty() && installation.getInt("targetVersion",0)==policy.latest){
+      showInstallerFallback(apk,policy,previousFailure);return;
+    }
     ProgressDialog applying=new ProgressDialog(this);applying.setMessage(tx("در حال اعمال به‌روزرسانی…","Applying update…"));applying.setCancelable(false);applying.show();
-    io.execute(()->{try{UpdateInstaller.install(this,apk,policy);ui(applying::dismiss);}catch(Exception error){ui(()->{applying.dismiss();toast(tx("نصب شروع نشد؛ فایل برای تلاش دوباره محفوظ است","Installation could not start; the verified file is kept for retry"));});}});
+    io.execute(()->{try{UpdateInstaller.install(this,apk,policy);ui(applying::dismiss);}catch(Exception error){ui(()->{applying.dismiss();
+      showInstallerFallback(apk,policy,"");
+    });}});
+  }
+
+  void showInstallerFallback(File apk,UpdatePolicy policy,String reason){
+    new AlertDialog.Builder(this).setTitle(tx("نصب به‌روزرسانی انجام نشد","Update was not installed"))
+        .setMessage(tx("فایل تأییدشده حفظ شده است. می‌توانید آن را با نصب‌کنندهٔ خود اندروید دوباره باز کنید.","The verified file is kept. You can reopen it with Android's package installer.")+(reason.isEmpty()?"":"\n\n"+tx("پاسخ اندروید: ","Android response: ")+reason))
+        .setPositiveButton(tx("بازکردن نصب‌کنندهٔ اندروید","Open Android installer"),(d,w)->{
+          try{UpdateInstaller.installWithSystem(this,apk,policy);}catch(Exception fallback){toast(tx("بازکردن نصب‌کننده ممکن نشد","Could not open the Android installer"));}
+        }).setNegativeButton(tx("تلاش دوباره","Retry"),(d,w)->installUpdate(true)).setNeutralButton(tx("بعداً","Later"),null).show();
   }
 
   @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){
-    super.onRequestPermissionsResult(request,permissions,grants);if(request==208)installUpdate();
+    super.onRequestPermissionsResult(request,permissions,grants);if(request==208)installUpdate();if(request==213)startVpn();
   }
 
   void checkUpdates(boolean manual) {
@@ -2560,14 +2571,7 @@ public final class MainActivity extends Activity {
 
 
   static String bytes(long n) {
-    double v = Math.max(0, n);
-    String[] units = {"B", "KB", "MB", "GB", "TB"};
-    int i = 0;
-    while (v >= 1024 && i < 4) {
-      v /= 1024;
-      i++;
-    }
-    return String.format(Locale.US, i == 0 ? "%.0f %s" : "%.2f %s", v, units[i]);
+    return SubscriptionMetadata.bytes(n);
   }
 
   static String relative(long time) {

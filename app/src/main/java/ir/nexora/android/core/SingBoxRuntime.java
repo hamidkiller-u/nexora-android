@@ -13,6 +13,9 @@ public final class SingBoxRuntime {
   private SingBoxRuntime() {}
 
   public static synchronized void start(Context context, String config) throws Exception {
+    start(context,config,null);
+  }
+  public static synchronized void start(Context context,String config,ParcelFileDescriptor tun) throws Exception {
     if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException("ENGINE_ON_MAIN_THREAD");
     stop();
     Context app = context.getApplicationContext();
@@ -31,7 +34,7 @@ public final class SingBoxRuntime {
       boundContext = app;
       if (!ready.await(15, TimeUnit.SECONDS) || remote == null)
         throw new IllegalStateException("SINGBOX_BIND_TIMEOUT");
-      String error = remote.startEngine(config);
+      String error = tun==null?remote.startEngine(config):remote.startEngineWithTun(config,tun);
       if (!error.isEmpty()) throw new IllegalStateException("SINGBOX_START_" + error);
     } catch (Exception error) { stop(); throw error; }
   }
@@ -40,6 +43,7 @@ public final class SingBoxRuntime {
     try { return remote != null && remote.isActive(); }
     catch (RemoteException error) { return false; }
   }
+  public static long[] traffic(){try{ISingBoxEngine engine=remote;return engine==null?new long[]{0,0}:engine.traffic();}catch(RemoteException error){return new long[]{0,0};}}
 
   public static synchronized void stop() {
     try { if (remote != null) remote.stopEngine(); } catch (RemoteException ignored) {}

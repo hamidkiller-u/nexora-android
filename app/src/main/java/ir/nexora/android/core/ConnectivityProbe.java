@@ -22,12 +22,12 @@ public final class ConnectivityProbe {
         HttpURLConnection c=(HttpURLConnection)new URL(endpoint).openConnection(proxy);
         connections.add(c);
         try {
-          c.setConnectTimeout(3500);c.setReadTimeout(3500);c.setUseCaches(false);c.setInstanceFollowRedirects(false);
+          c.setConnectTimeout(1800);c.setReadTimeout(1800);c.setUseCaches(false);c.setInstanceFollowRedirects(false);
           c.setRequestProperty("Connection","close");c.setRequestProperty("Cache-Control","no-cache");
           return c.getResponseCode()==204?Math.max(1,(int)((System.nanoTime()-start)/1_000_000)):-1;
         }finally{connections.remove(c);c.disconnect();}
       }));
-      long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(6);
+      long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);
       for(int left=endpoints.length;left>0;){
         if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");
         if(System.nanoTime()>=deadline)throw new SocketTimeoutException("Connectivity timeout");

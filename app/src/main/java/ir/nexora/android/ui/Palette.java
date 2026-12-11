@@ -80,7 +80,8 @@ public final class Palette {
     }
     if (surface >= 8 && (index < 8) && prefs.getString("accent", "").isEmpty())
       chosen = Color.parseColor(COLORS[8][2]);
-    accent = chosen;
+    // Accents are also used for text and outlines on both surfaces.
+    accent = readableAccent(chosen,bg,card,surface>=8);
     light = surface >= 8;
   }
 
@@ -99,5 +100,14 @@ public final class Palette {
 
   public int tint(float alpha) {
     return (Math.round(alpha * 255) << 24) | (accent & 0xffffff);
+  }
+  public static double contrast(int a,int b){double x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+  private static double luminance(int color){double sum=0;double[] weights={.2126,.7152,.0722};int[] channels={Color.red(color),Color.green(color),Color.blue(color)};for(int i=0;i<3;i++){double value=channels[i]/255.0;sum+=weights[i]*(value<=.04045?value/12.92:Math.pow((value+.055)/1.055,2.4));}return sum;}
+  private static int readableAccent(int color,int bg,int card,boolean light){
+    int result=color;
+    for(int i=0;i<30&&(contrast(result,bg)<4.5||contrast(result,card)<4.5);i++){
+      int target=light?0:255;result=Color.rgb(Math.round(Color.red(result)*.92f+target*.08f),Math.round(Color.green(result)*.92f+target*.08f),Math.round(Color.blue(result)*.92f+target*.08f));
+    }
+    return result;
   }
 }

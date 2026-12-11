@@ -35,17 +35,17 @@ public final class ProfileProbe implements AutoCloseable {
     }catch(Exception failure){close();throw failure;}
   }
   public int measure(Profile p) throws Exception {
-    if(p.external())return -2;
+    if(!p.nativeExecutable())return -2;
     int socks,http;
     try(ServerSocket first=new ServerSocket(0,1,InetAddress.getLoopbackAddress());ServerSocket second=new ServerSocket(0,1,InetAddress.getLoopbackAddress())) {
       socks=first.getLocalPort();http=second.getLocalPort();
     }
     String dns=Store.get(app).prefs.getString("dns","1.1.1.1");
     JSONObject config;
-    if(p.protocol.equals("tuic")) {
-      config=SingBoxConfigBuilder.build(p,dns,"");
-      config.getJSONArray("inbounds").getJSONObject(0).put("listen_port",socks);
-      config.getJSONArray("inbounds").put(new JSONObject().put("type","http").put("tag","http-in").put("listen","127.0.0.1").put("listen_port",http));
+    if(p.usesSingBox()) {
+      config=SingBoxConfigBuilder.build(p,Store.get(app).prefs);
+      config.getJSONArray("inbounds").getJSONObject(0).put("listen","127.0.0.1").put("listen_port",socks);
+      config.getJSONArray("inbounds").getJSONObject(1).put("listen","127.0.0.1").put("listen_port",http);
     }else {
       config=ConfigBuilder.build(p,false,false,dns,"",Store.get(app).prefs.getBoolean("fragmentTls",false));
       if(p.protocol.equals("dnstt"))try(ServerSocket local=new ServerSocket(0,1,InetAddress.getLoopbackAddress())) {
@@ -58,7 +58,7 @@ public final class ProfileProbe implements AutoCloseable {
     IProfileProbe engine=remote;
     if(engine==null)throw new IOException("PROBE_DISCONNECTED");
     Future<Integer> call=ipc.submit(()->engine.measure(payload,json,http));
-    long limit=System.nanoTime()+TimeUnit.SECONDS.toNanos(25);
+    long limit=System.nanoTime()+TimeUnit.SECONDS.toNanos(p.protocol.equals("openvpn")?15:9);
     try {
       while(true){
         if(aborted.getAsBoolean()||Thread.currentThread().isInterrupted())throw new InterruptedIOException();

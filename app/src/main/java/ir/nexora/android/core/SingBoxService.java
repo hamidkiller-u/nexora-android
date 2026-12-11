@@ -13,6 +13,10 @@ public class SingBoxService extends Service {
       catch (Throwable error) { SingBoxEngine.stop(); return error.getClass().getSimpleName(); }
     }
     public void stopEngine() { SingBoxEngine.stop(); }
+    public String startEngineWithTun(String config,android.os.ParcelFileDescriptor tun){
+      try{SingBoxEngine.start(SingBoxService.this,config,tun);return "";}catch(Throwable error){SingBoxEngine.stop();return error.getClass().getSimpleName();}
+    }
+    public long[] traffic(){return SingBoxEngine.traffic();}
     public boolean isActive() { return SingBoxEngine.isActive(); }
   };
   public IBinder onBind(Intent intent) { return binder; }

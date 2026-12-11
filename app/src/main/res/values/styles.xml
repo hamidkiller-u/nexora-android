@@ -8,4 +8,11 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowBackground">#140F08</item>
     </style>
+    <style name="AppTheme.Light" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#0E7490</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#F5F7FB</item>
+    </style>
 </resources>

@@ -24,14 +24,20 @@ public final class UpdateInstallReceiver extends BroadcastReceiver {
       if(MainActivity.resumeInstallIfVisible())return;
       notify(context,Language.tr("تأیید به‌روزرسانی","Confirm update"),Language.tr("برای ادامه نصب بزنید","Tap to continue installation"),action);return;
     }
-    prefs.edit().remove("session").remove("pendingAction").putBoolean("reopen",false).putInt("lastStatus",status).apply();
+    String detail=result.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+    String reason=status==PackageInstaller.STATUS_SUCCESS?"":"status="+status+"; "+(detail==null?"Android did not provide a reason":detail);
+    prefs.edit().remove("session").remove("pendingAction").putBoolean("reopen",false).putInt("lastStatus",status).putString("lastFailure",reason).apply();
+    if(status!=PackageInstaller.STATUS_SUCCESS) {
+      int id=result.getIntExtra(PackageInstaller.EXTRA_SESSION_ID,-1);
+      if(id>=0)try{context.getPackageManager().getPackageInstaller().abandonSession(id);}catch(RuntimeException alreadyFinished){}
+    }
     if(status==PackageInstaller.STATUS_SUCCESS){
       Intent open=new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("updated",true);
       // Some Android versions allow reopening after the foreground update; notification is the fallback.
       try{context.startActivity(open);}catch(RuntimeException restricted){}
       notify(context,Language.tr("به‌روزرسانی انجام شد","Update completed"),Language.tr("باز کردن Nexora","Open Nexora"),open);
     }else{
-      notify(context,Language.tr("به‌روزرسانی نصب نشد","Update was not installed"),Language.tr("فایل تأییدشده برای تلاش دوباره حفظ شده است","The verified download is kept for retry"),new Intent(context,MainActivity.class));
+      notify(context,Language.tr("به‌روزرسانی نصب نشد","Update was not installed"),Language.tr("برای مشاهده علت و نصب دوباره بزنید","Tap to view the reason and retry installation"),new Intent(context,MainActivity.class));
     }
   }
   private static void notify(Context c,String title,String text,Intent action){

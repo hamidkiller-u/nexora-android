@@ -26,7 +26,7 @@ public class Revision209Test {
     assertFalse(QuickPing.RESULTS.containsKey(item.id));assertFalse(QuickPing.ACTIVE.get());assertTrue(QuickPing.RUNNING.isEmpty());
   }
   @Test public void bestFallsBackWhenAllPreviousPingsFailAndExcludesExternalClients() {
-    Profile a=p("a"),b=p("b"),external=new Profile("external","external","wireguard","host",1);
+    Profile a=p("a"),b=p("b"),external=new Profile("external","external","unsupported","host",1);
     assertEquals(Arrays.asList(a,b),BestServerPlan.withFallback(Arrays.asList(a,external,b),Collections.singletonMap(a.id,-1)));
   }
   @Test public void identifiersAreProtectedAndWindowsOperatorVocabularyWorksBothDirections() {

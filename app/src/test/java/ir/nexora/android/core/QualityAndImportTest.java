@@ -41,7 +41,7 @@ public class QualityAndImportTest {
   }
 
   @Test
-  public void importsWireguardWithoutClaimingNativeSupport() throws Exception {
+  public void importsWireguardWithNativeSupport() throws Exception {
     Profile p =
         ExternalProfiles.parseOrV2Ray(
             "[Interface]\n"
@@ -52,9 +52,9 @@ public class QualityAndImportTest {
                 + "Endpoint = example.invalid:51820\n"
                 + "AllowedIPs = 0.0.0.0/0");
     assertEquals("wireguard", p.protocol);
-    assertTrue(p.external());
+    assertFalse(p.external());
     assertEquals(51820, p.port);
-    assertTrue(Profile.fromJson(p.json()).external());
+    assertFalse(Profile.fromJson(p.json()).external());
   }
 
   @Test
@@ -62,7 +62,7 @@ public class QualityAndImportTest {
     Profile p =
         ExternalProfiles.parseOrV2Ray("client\ndev tun\nremote example.invalid 1194\nproto udp");
     assertEquals("openvpn", p.protocol);
-    assertTrue(p.external());
+    assertFalse(p.external());
   }
 
   @Test

@@ -73,5 +73,10 @@
   "باشه": "OK",
   "به‌روزرسانی اشتراک": "Refresh subscription",
   "فایل خوانده نشد یا بیش از ۴ مگابایت است": "Cannot read file or file is larger than 4 MB",
-  "دریافت اشتراک ناموفق بود؛ آدرس و اینترنت را بررسی کنید. سرورهای قبلی حفظ شدند.": "Could not refresh subscription. Check the URL and connection. Existing servers were kept."
+  "دریافت اشتراک ناموفق بود؛ آدرس و اینترنت را بررسی کنید. سرورهای قبلی حفظ شدند.": "Could not refresh subscription. Check the URL and connection. Existing servers were kept.",
+  "موتور اتصال برای معماری این دستگاه موجود نیست": "Connection engine is unavailable for this device architecture",
+  "سرور پاسخ نداد": "Server did not respond",
+  "سرور در دسترس نیست یا تأیید اتصال ناموفق بود": "Server is unavailable or connection verification failed",
+  "کانفیگ یا موتور اتصال خطا دارد": "Configuration or connection engine error",
+  "اتصال متوقف شد؛ دوباره تلاش کنید": "Connection stopped; please retry"
 }
