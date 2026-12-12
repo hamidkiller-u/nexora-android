@@ -6,6 +6,7 @@ export async function androidRelease(request,env){
  if(!['GET','HEAD'].includes(request.method))return null;
  if(path==='/android-update.json')return new Response(request.method==='HEAD'?null:feed,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Nexora-Build':'222'}});
  const item=files[path];if(!item)return null;
+ if(item.url)return new Response(null,{status:307,headers:{'Location':item.url,'Cache-Control':'no-store','Content-Length':'0','X-Nexora-Build':'222'}});
  const etag='"'+item.sha256+'"';const headers=new Headers({'Content-Type':item.type,'Content-Disposition':(item.type.startsWith('video/')||item.type.startsWith('image/')?'inline':'attachment; filename="'+item.name+'"'),'Content-Length':String(item.size),'Accept-Ranges':'bytes','Cache-Control':'public, max-age=3600','ETag':etag,'X-Nexora-Build':'222','X-Content-Type-Options':'nosniff'});
  const range=request.headers.get('Range');
  if(request.headers.get('If-None-Match')===etag&&!range)return new Response(null,{status:304,headers});
