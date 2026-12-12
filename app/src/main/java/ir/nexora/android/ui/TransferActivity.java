@@ -32,6 +32,8 @@ public final class TransferActivity extends Activity {
   private String outputFile = "";
   private TransferCodec.Envelope lastExport;
 
+  private String displayLabel(String name){return CountryNames.label(name,store.prefs.getBoolean("translateNames",true),Language.english);}
+
   private String tr(String fa, String en) {
     return Language.tr(fa, en);
   }
@@ -233,13 +235,13 @@ public final class TransferActivity extends Activity {
           for (int i = 0; i < options.size(); i++) {
             int index = i;
             TransferCodec.Source source = options.get(i);
-            if (!source.name.toLowerCase(Locale.ROOT).contains(q)) continue;
+            if (!(source.name+" "+displayLabel(source.name)).toLowerCase(Locale.ROOT).contains(q)) continue;
             CheckBox box = new CheckBox(this);
             box.setText(
                 (source.kind.equals("subscription")
                         ? tr("اشتراک: ", "Subscription: ")
                         : tr("کانفیگ / گروه: ", "Config / group: "))
-                    + source.name);
+                    + displayLabel(source.name));
             box.setTextColor(palette.ink);
             box.setButtonTintList(android.content.res.ColorStateList.valueOf(palette.accent));
             box.setChecked(selected.contains(index));
@@ -474,7 +476,7 @@ public final class TransferActivity extends Activity {
                       source.kind.equals("subscription")
                           ? tr("اشتراک: ", "Subscription: ")
                           : tr("گروه: ", "Group: "))
-                  .append(source.name.isEmpty() ? "—" : source.name)
+                  .append(displayLabel(source.name))
                   .append('\n');
             }
             summary.insert(

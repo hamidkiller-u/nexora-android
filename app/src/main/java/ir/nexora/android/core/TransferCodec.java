@@ -67,6 +67,10 @@ public final class TransferCodec {
   }
 
   public static List<Profile> strictProfiles(String value) throws Exception {
+    return strictProfiles(value,0);
+  }
+  private static List<Profile> strictProfiles(String value,int depth) throws Exception {
+    if(depth>4)throw new IOException("CONFIG_NESTING_TOO_DEEP");
     String t = ImportText.clean(value);
     if (t.isEmpty()) throw new IOException("EMPTY_CONFIGS");
     List<Profile> profiles = new ArrayList<>();
@@ -83,7 +87,7 @@ public final class TransferCodec {
       if(profiles.isEmpty())throw new IOException("EMPTY_CONFIGS");
       return profiles;
     }
-    if (!t.contains("://")) return strictProfiles(LinkParser.unbase64(t));
+    if (!t.contains("://")) return strictProfiles(LinkParser.unbase64(t),depth+1);
     for (String line : t.split("[\\r\\n]+|\\s+(?=(?i:vless|vmess|trojan|ss|ssh|hy2|hysteria2|tuic|dnstt|wireguard|wg|anytls|hysteria|socks|socks5|socks4|http|https)://)")) {
       if (line.trim().isEmpty() || line.trim().startsWith("#")) continue;
       profiles.add(ExternalProfiles.parseOrV2Ray(line));

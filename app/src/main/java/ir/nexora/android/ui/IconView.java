@@ -28,6 +28,22 @@ public final class IconView extends View {
     p.setStrokeCap(Paint.Cap.ROUND);
     Path path = new Path();
     switch (type) {
+      case "close":
+        c.drawLine(6,6,18,18,p);c.drawLine(18,6,6,18,p);break;
+      case "more":
+        p.setStyle(Paint.Style.FILL);for(int y:new int[]{5,12,19})c.drawCircle(12,y,1.5f,p);break;
+      case "link":
+        c.save();c.rotate(-35,12,12);c.drawRoundRect(2,7,14,17,5,5,p);c.drawRoundRect(10,7,22,17,5,5,p);c.restore();break;
+      case "file":
+        path.moveTo(5,2);path.lineTo(14,2);path.lineTo(20,8);path.lineTo(20,22);path.lineTo(5,22);path.close();c.drawPath(path,p);c.drawLine(14,2,14,8,p);c.drawLine(14,8,20,8,p);break;
+      case "terminal":
+        c.drawRoundRect(2,3,22,21,3,3,p);c.drawLine(6,8,10,12,p);c.drawLine(10,12,6,16,p);c.drawLine(13,16,18,16,p);break;
+      case "globe":
+        c.drawCircle(12,12,10,p);c.drawOval(7,2,17,22,p);c.drawLine(2,12,22,12,p);break;
+      case "sync":
+        c.drawArc(3,3,21,21,215,135,false,p);c.drawArc(3,3,21,21,35,135,false,p);c.drawLine(21,3,21,8,p);c.drawLine(21,8,16,8,p);c.drawLine(3,21,3,16,p);c.drawLine(3,16,8,16,p);break;
+      case "back":
+        c.drawLine(16,5,8,12,p);c.drawLine(8,12,16,19,p);break;
       case "qr":
         c.drawRect(2, 2, 9, 9, p);
         c.drawRect(15, 2, 22, 9, p);

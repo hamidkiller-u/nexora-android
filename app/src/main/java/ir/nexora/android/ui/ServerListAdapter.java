@@ -1,58 +1,56 @@
 package ir.nexora.android.ui;
 
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.*;
+import android.content.res.ColorStateList;
 import android.view.*;
 import android.widget.*;
 import ir.nexora.android.core.*;
 import ir.nexora.android.vpn.NexoraVpnService;
 import java.util.*;
 
-/** Native recycling: only visible cards are inflated, including the two-column layout. */
+/** One recycled compact row per profile. Selection never recreates the page. */
 final class ServerListAdapter extends BaseAdapter {
-  final MainActivity a;final String layout;final int columns;
+  final MainActivity a;
   List<Profile> profiles=Collections.emptyList();
-  ServerListAdapter(MainActivity activity,String layout){a=activity;this.layout=layout;columns=layout.equals("grid")?2:1;}
+  ServerListAdapter(MainActivity activity,String ignored){a=activity;}
   void submit(List<Profile> values){profiles=values;notifyDataSetChanged();}
-  public int getCount(){return (profiles.size()+columns-1)/columns;}
-  public Object getItem(int position){return profiles.get(position*columns);}
-  public long getItemId(int position){return position;}
+  public int getCount(){return profiles.size();}
+  public Object getItem(int position){return profiles.get(position);}
+  public long getItemId(int position){return profiles.get(position).id.hashCode();}
+  public boolean hasStableIds(){return true;}
   public View getView(int position,View convertView,ViewGroup parent){
-    LinearLayout row;
-    if(convertView==null){
-      row=a.row();row.setGravity(Gravity.TOP);row.setPadding(0,0,0,a.dp(8));
-      for(int i=0;i<columns;i++){Card card=new Card();LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(a.dp(3),0,a.dp(3),0);row.addView(card,lp);}
-    }else row=(LinearLayout)convertView;
-    for(int i=0;i<columns;i++){
-      Card card=(Card)row.getChildAt(i);int index=position*columns+i;
-      card.setVisibility(index<profiles.size()?View.VISIBLE:View.INVISIBLE);
-      if(index<profiles.size())card.bind(profiles.get(index));
-    }
-    return row;
+    Card row=convertView instanceof Card?(Card)convertView:new Card();row.bind(profiles.get(position));return row;
   }
   final class Card extends LinearLayout {
-    Profile profile;final TextView title,flag,subtitle,ping,favorite;
+    Profile profile;final TextView title,flag,subtitle,ping,selected;final LinearLayout surface;
     Card(){
-      super(a);setOrientation(VERTICAL);int pad=a.dp(layout.equals("compact")?8:12);setPadding(pad,pad,pad,pad);
-      LinearLayout heading=a.row();title=a.text("",layout.equals("readable")?20:15,MainActivity.INK,true);a.right(title);
-      title.setMaxLines(layout.equals("compact")?1:layout.equals("readable")?3:2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      a.weighted(heading,title);flag=a.text("",22,MainActivity.INK,false);flag.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);heading.addView(flag,new LinearLayout.LayoutParams(a.dp(36),-2));addView(heading);
-      subtitle=a.text("",12,MainActivity.MUTED,false);a.right(subtitle);addView(subtitle);
-      LinearLayout controls=a.row();favorite=a.cardIcon("☆","",()->a.toggleFavorite(profile));controls.addView(favorite,new LinearLayout.LayoutParams(a.dp(36),a.dp(44)));
-      controls.addView(a.cardIcon("✎",MainActivity.tx("ویرایش کانفیگ","Edit profile"),()->a.editConfig(profile)),new LinearLayout.LayoutParams(a.dp(36),a.dp(44)));
-      controls.addView(a.cardIcon("⋮",MainActivity.tx("گزینه‌ها","Options"),()->a.profileOptions(profile)),new LinearLayout.LayoutParams(a.dp(28),a.dp(44)));
-      controls.addView(new View(a),new LinearLayout.LayoutParams(0,1,1));
-      ping=a.text("",12,MainActivity.GOLD,true);ping.setPadding(a.dp(8),a.dp(5),a.dp(8),a.dp(5));ping.setTextDirection(View.TEXT_DIRECTION_LTR);ping.setBackground(a.shape(MainActivity.BG,8));ping.setOnClickListener(v->a.pingProfile(profile));controls.addView(ping);addView(controls);
-      setOnClickListener(v->a.selectServer(profile));setOnLongClickListener(v->{a.profileOptions(profile);return true;});
+      super(a);setOrientation(VERTICAL);setPadding(0,0,0,a.dp(6));
+      surface=a.row();surface.setMinimumHeight(a.dp(82));surface.setPadding(a.dp(10),a.dp(10),a.dp(8),a.dp(10));
+      LinearLayout badge=a.column();badge.setGravity(Gravity.CENTER);flag=a.text("",23,MainActivity.INK,false);flag.setGravity(Gravity.CENTER);badge.addView(flag);
+      selected=a.text("",10,MainActivity.GOLD,true);selected.setGravity(Gravity.CENTER);badge.addView(selected);
+      LinearLayout info=a.column();info.setPadding(a.dp(6),0,a.dp(6),0);
+      title=a.text("",15,MainActivity.INK,true);a.right(title);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(title);
+      subtitle=a.text("",12,MainActivity.MUTED,false);a.right(subtitle);subtitle.setMaxLines(1);subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(subtitle);
+      ping=a.text("",12,MainActivity.MUTED,true);ping.setGravity(Gravity.CENTER);ping.setMaxLines(2);ping.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);ping.setPadding(a.dp(4),a.dp(4),a.dp(4),a.dp(4));
+      ping.setOnClickListener(v->a.pingProfile(profile));ping.setFocusable(true);
+      View more=a.icon("more",MainActivity.tx("گزینه‌های سرور","Server options"),()->a.profileOptions(profile));more.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+      if(Language.english){surface.addView(badge,new LinearLayout.LayoutParams(a.dp(40),-2));a.weighted(surface,info);surface.addView(ping,new LinearLayout.LayoutParams(a.dp(76),a.dp(48)));surface.addView(more,new LinearLayout.LayoutParams(a.dp(36),a.dp(48)));}
+      else{surface.addView(more,new LinearLayout.LayoutParams(a.dp(36),a.dp(48)));surface.addView(ping,new LinearLayout.LayoutParams(a.dp(76),a.dp(48)));a.weighted(surface,info);surface.addView(badge,new LinearLayout.LayoutParams(a.dp(40),-2));}
+      addView(surface,new LinearLayout.LayoutParams(-1,-2));
+      surface.setOnClickListener(v->a.selectServer(profile));surface.setOnLongClickListener(v->{a.profileOptions(profile);return true;});surface.setFocusable(true);
     }
     void bind(Profile p){
-      profile=p;Profile selected=a.selectedProfile();boolean chosen=selected!=null&&selected.id.equals(p.id);
+      profile=p;Profile current=a.selectedProfile();boolean chosen=current!=null&&current.id.equals(p.id);
       boolean connected=NexoraVpnService.phase.equals("connected")&&p.id.equals(NexoraVpnService.connectedProfileId);
-      String icon=CountryNames.flag(p.name);flag.setText(icon);flag.setVisibility(icon.isEmpty()?View.GONE:View.VISIBLE);flag.setContentDescription(a.countryLabel(p));
-      title.setText(a.translateProfileNames()?CountryNames.withoutFlags(a.displayName(p)):p.name);subtitle.setText(p.protocolLabel()+(connected?MainActivity.tx(" · متصل"," · Connected"):chosen?MainActivity.tx(" · انتخاب‌شده"," · Selected"):""));
-      subtitle.setTextColor(connected?MainActivity.GREEN:MainActivity.MUTED);favorite.setText(p.favorite?"★":"☆");favorite.setContentDescription(MainActivity.tx("علاقه‌مندی ","Favorite ")+p.name);
-      ping.setText(a.pingLabel(p));ping.setTextColor(p.pingStatus>0?MainActivity.GOLD:MainActivity.MUTED);ping.setContentDescription(MainActivity.tx("تست پینگ ","Test ping ")+p.name);
-      GradientDrawable border=a.shape(a.serverCardBackground(connected),16);if(chosen||connected)border.setStroke(a.dp(2),connected?MainActivity.GREEN:MainActivity.GOLD);setBackground(border);
+      String name=a.displayName(p),country=CountryNames.flag(p.name);flag.setText(country.isEmpty()?"◎":country);flag.setContentDescription(a.countryLabel(p));
+      title.setText(a.translateProfileNames()?CountryNames.withoutFlags(name):name);
+      selected.setText(connected?"●":chosen?"✓":"");selected.setTextColor(connected?MainActivity.GREEN:MainActivity.GOLD);
+      subtitle.setText((p.favorite?"★ · ":"")+p.protocolLabel()+(connected?MainActivity.tx(" · متصل"," · Connected"):chosen?MainActivity.tx(" · انتخاب‌شده"," · Selected"):""));subtitle.setTextColor(connected?MainActivity.GREEN:MainActivity.MUTED);
+      ping.setText(a.pingLabel(p));ping.setContentDescription(MainActivity.tx("تست پینگ ","Test ping ")+name);
+      int color=p.pingStatus>0?(p.pingStatus<300?MainActivity.GREEN:MainActivity.GOLD):MainActivity.MUTED;ping.setTextColor(color);
+      GradientDrawable bg=a.shape(connected?a.serverCardBackground(true):chosen?a.palette.tint(.08f):MainActivity.CARD,12);bg.setStroke(a.dp(1),connected?MainActivity.GREEN:chosen?MainActivity.GOLD:MainActivity.LINE);
+      surface.setBackground(new RippleDrawable(ColorStateList.valueOf(a.palette.tint(.12f)),bg,null));
+      surface.setContentDescription(name+" · "+p.protocolLabel()+(chosen?MainActivity.tx(" · انتخاب‌شده"," · Selected"):""));surface.setTag("server:"+p.id);
     }
   }
 }

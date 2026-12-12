@@ -33,10 +33,11 @@ public final class SingBoxEngine {
     tunDescriptor=tun;uploaded=0;downloaded=0;
     if (!initialized) {
       File base = context.getFilesDir();
-      if(NativeEnvironment.probe)base=new File(base,"ping-engine");
-      if(!base.isDirectory()&&!base.mkdirs())throw new IllegalStateException("SINGBOX_STORAGE");
+      if(NativeEnvironment.probe)base=new File(base,"ping-engine-"+NativeEnvironment.probeSlot);
+      if(!base.isDirectory()&&!base.mkdirs()&&!base.isDirectory())throw new IllegalStateException("SINGBOX_STORAGE");
+      // Cache databases and native reports must be private to each measurement engine too.
       File working = new File(base, "core");
-      if (!working.isDirectory() && !working.mkdirs()) throw new IllegalStateException("SINGBOX_STORAGE");
+      if (!working.isDirectory() && !working.mkdirs() && !working.isDirectory()) throw new IllegalStateException("SINGBOX_STORAGE");
       SetupOptions setup = new SetupOptions();
       setup.setBasePath(base.getAbsolutePath());
       setup.setWorkingPath(working.getAbsolutePath());
@@ -47,6 +48,15 @@ public final class SingBoxEngine {
       Libbox.setup(setup);
       initialized = true;
     }
+    org.json.JSONObject content=new org.json.JSONObject(config);
+    org.json.JSONObject route=content.optJSONObject("route");
+    org.json.JSONArray rules=route==null?null:route.optJSONArray("rule_set");
+    if(rules!=null)for(int i=0;i<rules.length();i++){
+      org.json.JSONObject rule=rules.getJSONObject(i);String path=rule.optString("path");
+      if(java.util.Arrays.asList("ir.srs","ads.srs","adult.srs").contains(path))
+        rule.put("path",new File(context.getFilesDir(),"core/"+path).getAbsolutePath());
+    }
+    config=content.toString();
     networkMonitor=new SingBoxNetworkMonitor(context);
     PlatformInterface platform =
         (PlatformInterface)

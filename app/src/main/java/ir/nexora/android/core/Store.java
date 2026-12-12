@@ -45,6 +45,12 @@ public final class Store {
           break;
         }
     }
+    prefs.edit().putString("connectionMode","tun").putBoolean("connectOnOpen",false)
+        .putBoolean("lan",false).putInt("socksPort",10808).putInt("httpPort",10809)
+        .putString("serverLayout","detail").putString("appearanceMode","theme")
+        .remove("accent").remove("buttonShape").remove("buttonSize").remove("spacing")
+        .remove("roundness").remove("density").remove("borders").remove("animations")
+        .remove("preset").remove("presetName").remove("myPreset").apply();
   }
 
   private void repairManualGroups() throws Exception {

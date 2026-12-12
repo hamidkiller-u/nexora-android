@@ -12,7 +12,7 @@ public final class PreviewView extends View {
   public PreviewView(Context c,int index,String layout){super(c);this.index=index;this.layout=layout;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
   private void box(Canvas c,float x,float y,float w,float h,int color,float radius){p.setColor(color);c.drawRoundRect(x,y,x+w,y+h,radius,radius,p);}
   protected void onDraw(Canvas c){
-    c.save();c.scale(getWidth()/180f,getHeight()/105f);
+    c.save();float scale=Math.min(getWidth()/180f,getHeight()/105f);c.translate((getWidth()-180*scale)/2,(getHeight()-105*scale)/2);c.scale(scale,scale);
     int bg=Palette.color(index,0),card=Palette.color(index,1),accent=Palette.accent(index),ink=Palette.color(index,3),muted=Palette.color(index,4);
     box(c,0,0,180,105,bg,10);
     if(layout.equals("theme")){

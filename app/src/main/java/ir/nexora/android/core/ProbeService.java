@@ -8,9 +8,21 @@ import org.json.JSONObject;
 import tunnel.Tunnel;
 
 /** Separate process: a measurement can never stop the user's VPN core. */
-public final class ProbeService extends Service {
+public class ProbeService extends Service {
   public void onCreate() { super.onCreate(); NativeEnvironment.probe = true; }
   private final IProfileProbe.Stub binder = new IProfileProbe.Stub() {
+    public synchronized int[] measureBatch(String config,int[] ports) {
+      int[] values=new int[ports.length];java.util.Arrays.fill(values,-1);
+      java.util.concurrent.ExecutorService workers=java.util.concurrent.Executors.newFixedThreadPool(Math.max(1,Math.min(ports.length,32)));
+      try {
+        CoreRuntime.initialize(ProbeService.this);Tunnel.start(config);
+        java.util.List<java.util.concurrent.Future<Integer>> calls=new java.util.ArrayList<>();
+        for(int port:ports)calls.add(workers.submit(()->{Proxy proxy=new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",port));try{return ConnectivityProbe.verify(proxy);}catch(java.io.IOException first){return ConnectivityProbe.verify(proxy);}}));
+        long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(12);
+        for(int i=0;i<ports.length;i++)try{values[i]=calls.get(i).get(Math.max(1,deadline-System.nanoTime()),java.util.concurrent.TimeUnit.NANOSECONDS);}catch(Exception failed){}
+      }catch(Throwable failed){java.util.Arrays.fill(values,-3);}finally{workers.shutdownNow();EngineRuntime.stop();}
+      return values;
+    }
     public synchronized int measure(String raw, String config, int httpPort) {
       try {
         Profile profile = Profile.fromJson(new JSONObject(raw));
@@ -26,7 +38,10 @@ public final class ProbeService extends Service {
         // Retry startup once; still require a valid response through the actual outbound.
         try { return ConnectivityProbe.verify(proxy); }
         catch (java.io.IOException first) { return ConnectivityProbe.verify(proxy); }
-      } catch (Throwable failure) { return -1; }
+      } catch (Throwable failure) {
+        if(ir.nexora.android.BuildConfig.DEBUG)android.util.Log.d("NexoraProbe","Measurement failed: "+failure.getClass().getSimpleName());
+        return -1;
+      }
       finally { EngineRuntime.stop(); }
     }
     public void cancel() {

@@ -23,9 +23,12 @@ public final class ProfileProbe implements AutoCloseable {
     public void onBindingDied(ComponentName name){remote=null;ready.countDown();}
   };
   public ProfileProbe(Context context,BooleanSupplier abort) throws Exception {
+    this(context,abort,0);
+  }
+  public ProfileProbe(Context context,BooleanSupplier abort,int slot) throws Exception {
     app=context.getApplicationContext();aborted=abort;
     if(Looper.myLooper()==Looper.getMainLooper())throw new IllegalStateException("PROBE_ON_MAIN");
-    bound=app.bindService(new Intent(app,ProbeService.class),connection,Context.BIND_AUTO_CREATE);
+    bound=app.bindService(new Intent(app,slot==1?ProbeServiceTwo.class:slot==2?ProbeServiceThree.class:ProbeService.class),connection,Context.BIND_AUTO_CREATE);
     try {
       long limit=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
       while(bound&&!ready.await(100,TimeUnit.MILLISECONDS)) {
@@ -66,6 +69,19 @@ public final class ProfileProbe implements AutoCloseable {
         catch(TimeoutException pending){if(System.nanoTime()>limit)throw new IOException("PROBE_TIMEOUT");}
       }
     }catch(Exception failure){try{engine.cancel();}catch(RemoteException ignored){}call.cancel(true);throw failure;}
+  }
+  public int[] measureBatch(java.util.List<Profile> profiles)throws Exception {
+    java.util.List<ServerSocket> reservations=new java.util.ArrayList<>();java.util.List<Integer> ports=new java.util.ArrayList<>();
+    String config;
+    try {
+      for(Profile p:profiles){ServerSocket socket=new ServerSocket(0,1,InetAddress.getLoopbackAddress());reservations.add(socket);ports.add(socket.getLocalPort());}
+      config=BatchProbeConfig.build(profiles,ports).toString();
+    }finally{for(ServerSocket socket:reservations)socket.close();}
+    IProfileProbe engine=remote;if(engine==null)throw new IOException("PROBE_DISCONNECTED");
+    int[] numbers=new int[ports.size()];for(int i=0;i<numbers.length;i++)numbers[i]=ports.get(i);
+    Future<int[]> call=ipc.submit(()->engine.measureBatch(config,numbers));long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(16);
+    try{while(true){if(aborted.getAsBoolean()||Thread.currentThread().isInterrupted())throw new InterruptedIOException();try{return call.get(100,TimeUnit.MILLISECONDS);}catch(TimeoutException pending){if(System.nanoTime()>deadline)throw new IOException("PROBE_TIMEOUT");}}}
+    catch(Exception failure){try{engine.cancel();}catch(RemoteException ignored){}call.cancel(true);throw failure;}
   }
   public void close(){ipc.shutdownNow();if(bound){app.unbindService(connection);bound=false;}remote=null;}
 }

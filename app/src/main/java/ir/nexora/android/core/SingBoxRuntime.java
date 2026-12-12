@@ -29,7 +29,7 @@ public final class SingBoxRuntime {
       public void onBindingDied(ComponentName name) { remote = null; ready.countDown(); }
     };
     try {
-      if (!app.bindService(new Intent(app, NativeEnvironment.probe ? SingBoxProbeService.class : SingBoxService.class), connection, Context.BIND_AUTO_CREATE))
+      if (!app.bindService(new Intent(app, NativeEnvironment.probe ? (NativeEnvironment.probeSlot==1?SingBoxProbeServiceTwo.class:NativeEnvironment.probeSlot==2?SingBoxProbeServiceThree.class:SingBoxProbeService.class) : SingBoxService.class), connection, Context.BIND_AUTO_CREATE))
         throw new IllegalStateException("SINGBOX_BIND_FAILED");
       boundContext = app;
       if (!ready.await(15, TimeUnit.SECONDS) || remote == null)

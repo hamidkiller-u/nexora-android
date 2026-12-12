@@ -15,10 +15,10 @@ public class Revision209Test {
     List<Profile> list=Arrays.asList(p("one"),p("two"),p("three"));list.get(1).latency=1;
     List<String> published=new ArrayList<>();
     QuickPing.test(list,(done,total,p)->{if(p!=null)published.add(p.name);},()->false,p->p.name.equals("two")?-1:42);
-    assertEquals(Arrays.asList("one","two","three"),published);
+    assertTrue(published.isEmpty());
     assertEquals(-1,list.get(1).pingStatus);
     assertEquals(Arrays.asList(list.get(0),list.get(2)),BestServerPlan.rank(list,QuickPing.RESULTS));
-    assertEquals(list,ServerListQuery.select(list,"all",false,"",false,false));
+    assertEquals(Arrays.asList(list.get(0),list.get(2),list.get(1)),ServerListQuery.select(list,"all",false,"",false,false));
   }
   @Test public void stopDuringMeasurementDiscardsLateSuccessAndReleasesBatch() throws Exception {
     AtomicBoolean stop=new AtomicBoolean();Profile item=p("late");

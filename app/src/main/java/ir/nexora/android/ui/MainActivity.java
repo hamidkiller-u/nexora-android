@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
       LINE = 0xFF413729,
       GREEN = 0xFFA8CA8A;
   private Store store;
-  private Palette palette;
+  Palette palette;
   private boolean languagePrompt;
   private String settingsCategory = "";
   private String serverGroup = "all", serverSort = "latency";
@@ -63,6 +63,10 @@ public final class MainActivity extends Activity {
     UpdateInstaller.resumePendingAction(this);
     android.content.SharedPreferences installation=getSharedPreferences(UpdateInstaller.PREFS,MODE_PRIVATE);
     if(installation.contains("lastStatus")){int status=installation.getInt("lastStatus",-1);installation.edit().remove("lastStatus").apply();toast(status==android.content.pm.PackageInstaller.STATUS_SUCCESS?tx("به‌روزرسانی انجام شد","Update completed"):tx("نصب به‌روزرسانی انجام نشد؛ فایل برای تلاش دوباره حفظ شده است","Update not installed; the verified file is kept for retry"));}
+    if (store != null) {
+      continueAutomaticUpdate();
+      if (SystemClock.elapsedRealtime()-lastUpdateCheck >= 60000 || lastUpdateCheck == 0) checkUpdates(false);
+    }
   });}
   @Override protected void onPause(){if(foreground.get()==this)foreground.clear();super.onPause();}
   private final BroadcastReceiver receiver =
@@ -109,15 +113,12 @@ public final class MainActivity extends Activity {
     Language.load(this);
     render();
     if (!store.prefs.contains("language") && !updateRequired()) handler.post(this::chooseLanguage);
-    else { handleIntent(getIntent()); handler.post(()->offerBatterySetup()); }
-    handler.post(() -> checkUpdates(false));
+    else { handleIntent(getIntent()); handler.post(()->{if(!offerBatterySetup())offerWidgetSetup();}); }
     if (store.prefs.contains("language")) {
       handler.postDelayed(
           () -> {
             if (store.prefs.getBoolean("autoSubscriptions", true)) refreshDueSubscriptions();
-            if (store.prefs.getBoolean("connectOnOpen", false)
-                && !running()
-                && store.selected() != null) toggleVpn();
+
           },
           1000);
     }
@@ -233,14 +234,14 @@ public final class MainActivity extends Activity {
   GradientDrawable shape(int color, int radius) {
     GradientDrawable d = new GradientDrawable();
     d.setColor(color);
-    d.setCornerRadius(dp(radius * store.prefs.getFloat("roundness", 1f)));
-    d.setStroke(store.prefs.getBoolean("borders", true) ? dp(1) : 0, LINE);
+    d.setCornerRadius(dp(radius));
+    d.setStroke(dp(1), LINE);
     return d;
   }
 
   LinearLayout card() {
     LinearLayout c = column();
-    int pad = dp(16 * store.prefs.getFloat("density", 1f));
+    int pad = dp(16);
     c.setPadding(pad, pad, pad, pad);
     c.setBackground(shape(CARD, 24));
     return c;
@@ -285,7 +286,14 @@ public final class MainActivity extends Activity {
     return !Arrays.asList("idle", "error").contains(NexoraVpnService.phase);
   }
 
+  private ScrollView settingsScroll;
+  private String scrollCategory="";
+  private int settingsScrollY;
+
   void render() {
+    if(settingsScroll!=null && page.equals("settings") && scrollCategory.equals(settingsCategory))settingsScrollY=settingsScroll.getScrollY();
+    else settingsScrollY=0;
+    settingsScroll=null;
     if (store == null) return;
     applyPalette();
     if (updateRequired()) { renderUpdateGate(); return; }
@@ -296,13 +304,13 @@ public final class MainActivity extends Activity {
     trafficLabel = null;
     root = column();
     root.setBackgroundColor(BG);
-    root.setPadding(dp(18), 0, dp(18), 0);
+    root.setPadding(dp(16), 0, dp(16), 0);
     root.setFitsSystemWindows(true);
     // Target 35 forces edge-to-edge on modern Android. Apply real system bar and keyboard insets.
     root.setOnApplyWindowInsetsListener(
         (v, in) -> {
           int bottom = in.getSystemWindowInsetBottom();
-          v.setPadding(dp(18), in.getSystemWindowInsetTop(), dp(18), bottom);
+          v.setPadding(dp(16), in.getSystemWindowInsetTop(), dp(16), bottom);
           return in;
         });
     setContentView(root);
@@ -320,7 +328,7 @@ public final class MainActivity extends Activity {
     navItem(nav, "settings", tx(Language.t("تنظیمات"), "Settings"));
     navItem(nav, "servers", tx(Language.t("سرورها"), "Servers"));
     navItem(nav, "home", tx(Language.t("خانه"), "Home"));
-    root.addView(nav, new LinearLayout.LayoutParams(-1, dp(76)));
+    root.addView(nav, new LinearLayout.LayoutParams(-1, dp(64)));
     gap(root, 8);
     root.requestApplyInsets();
     if (!renderedPage.isEmpty() && !renderedPage.equals(page) && motionEnabled()) {
@@ -331,7 +339,7 @@ public final class MainActivity extends Activity {
   }
 
   boolean motionEnabled() {
-    return store.prefs.getBoolean("animations",true) && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
+    return Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled();
   }
 
   void pageForTest(String name) {
@@ -359,26 +367,11 @@ public final class MainActivity extends Activity {
   }
 
   void header(String title, String subtitle) {
-    LinearLayout top = row();
-    top.setPadding(0, dp(14), 0, dp(16));
-    top.addView(icon("qr", Language.t("اسکن QR"), this::scan));
-    View space = new View(this);
-    top.addView(space, new LinearLayout.LayoutParams(dp(8), 1));
-    top.addView(icon("plus", tx("افزودن اتصال", "Add connection"), () -> importDialog("")));
-    LinearLayout names = column();
-    TextView name = text(title, 25, INK, true), sub = text(subtitle, 12, MUTED, false);
-    right(name);
-    right(sub);
-    names.addView(name);
-    names.addView(sub);
-    LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1);
-    np.setMargins(dp(8), 0, dp(12), 0);
-    top.addView(names, np);
-    BrandView brand = new BrandView(this, false);
-    brand.accent = GOLD;
-    brand.setBackground(shape(CARD, 16));
-    brand.setContentDescription("Nexora");
-    top.addView(brand, new LinearLayout.LayoutParams(dp(48), dp(48)));
+    LinearLayout top=row();top.setPadding(0,dp(12),0,dp(16));
+    LinearLayout names=column();TextView name=text(title,23,INK,true),sub=text(subtitle,12,MUTED,false);
+    right(name);right(sub);names.addView(name);names.addView(sub);
+    View add=icon("plus",tx("افزودن اتصال","Add connection"),()->importDialog(""));
+    if(Language.english){weighted(top,names);top.addView(add);}else{top.addView(add);weighted(top,names);}
     body.addView(top);
   }
 
@@ -420,6 +413,7 @@ public final class MainActivity extends Activity {
     bp.setMargins(dp(12), 0, 0, 0);
     line.addView(badge, bp);
     subscription.addView(line);
+    if(quotaGroup!=null){
     gap(subscription, 14);
     long total = quotaGroup == null ? 0 : quotaGroup.optLong("total"),
         used = SubscriptionMetadata.used(quotaGroup);
@@ -445,6 +439,7 @@ public final class MainActivity extends Activity {
     right(volume);
     weighted(usage, volume);
     subscription.addView(usage);
+    }
     subscription.setOnClickListener(v -> groups());
     body.addView(subscription);
     LinearLayout center = column();
@@ -454,7 +449,7 @@ public final class MainActivity extends Activity {
     power.accent = GOLD;
     power.surface = CARD;
     power.ink = INK;
-    power.geometry = store.prefs.getString("buttonShape", "circle");
+    power.geometry = "circle";
     power.motion = motionEnabled();
     power.setContentDescription(Language.t("اتصال یا قطع VPN"));
     power.setFocusable(true);
@@ -464,7 +459,7 @@ public final class MainActivity extends Activity {
         (int)
             (getResources().getDisplayMetrics().heightPixels
                 / getResources().getDisplayMetrics().density);
-    int diameter = Math.min(heightDp < 900 ? 176 : 220, store.prefs.getInt("buttonSize", 238));
+    int diameter = heightDp < 760 ? 112 : heightDp < 900 ? 156 : 196;
     center.addView(power, new LinearLayout.LayoutParams(dp(diameter), dp(diameter)));
     gap(center, 14);
     stateLabel = text(Language.t("برای اتصال بزنید"), 19, INK, true);
@@ -478,15 +473,14 @@ public final class MainActivity extends Activity {
     trafficLabel.setGravity(Gravity.CENTER);
     center.addView(trafficLabel);
     gap(center, 12);
-    TextView best = actionButton(tx("بهترین سرور", "Best server"), this::bestServer);
-    center.addView(best, new LinearLayout.LayoutParams(dp(196), -2));
+
     LinearLayout server = card();
     TextView caption = text(tx("سرور انتخاب‌شده", "Selected server"), 12, MUTED, false);
     right(caption);server.addView(caption);
     TextView name = text(selected == null ? tx("انتخاب سرور", "Choose a server") : displayName(selected), 17, INK, true);
     name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);right(name);server.addView(name);
     gap(server,8);LinearLayout serverRow=row();
-    TextView ping=actionButton(qualityText(selected),()->{if(selected==null)importDialog("");else ping(false);});
+    TextView ping=actionButton(qualityText(selected),()->{if(selected==null)importDialog("");else startPing(Collections.singletonList(selected));});
     weighted(serverRow,ping);
     TextView protocol=text(selected==null?"＋":selected.protocolLabel(),12,GOLD,true);
     protocol.setGravity(Gravity.CENTER);protocol.setPadding(dp(16),dp(10),dp(16),dp(10));serverRow.addView(protocol);
@@ -579,7 +573,7 @@ public final class MainActivity extends Activity {
         && (store.prefs.getString("openvpn-user:"+selected.id,"").isEmpty() || store.prefs.getString("openvpn-pass:"+selected.id,"").isEmpty())) {
       openVpnCredentials(selected); return;
     }
-    Intent consent = store.prefs.getString("connectionMode","tun").equals("proxy") ? null : VpnService.prepare(this);
+    Intent consent = VpnService.prepare(this);
     if (consent != null) startActivityForResult(consent, 10);
     else startVpn();
   }
@@ -725,15 +719,6 @@ public final class MainActivity extends Activity {
             .setView(box)
             .setPositiveButton(Language.t("افزودن"), null)
             .setNegativeButton(Language.t("انصراف"), null)
-            .setNeutralButton(
-                Language.t("از فایل"),
-                (d, w) -> {
-                  Intent i =
-                      new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                          .setType("*/*")
-                          .addCategory(Intent.CATEGORY_OPENABLE);
-                  startActivityForResult(i, 12);
-                })
             .create();
     dialog.setOnShowListener(
         d ->
@@ -898,12 +883,11 @@ public final class MainActivity extends Activity {
   void servers(String filter) {
     header(Language.t("سرورها"), Language.t("مدیریت اتصال‌ها"));
     LinearLayout actions = row();
-    actions.addView(actionButton(tx("＋ افزودن", "＋ Add"), () -> importDialog("")),new LinearLayout.LayoutParams(0,-2,1));
     pingAction=actionButton(QuickPing.ACTIVE.get()?tx("توقف تست","Stop test"):tx("تست پینگ", "Ping list"), () -> ping(false));
     actions.addView(pingAction,new LinearLayout.LayoutParams(0,-2,1));
     actions.addView(actionButton(tx("مدیریت لیست‌ها", "Manage lists"), this::groups),new LinearLayout.LayoutParams(0,-2,1));
-    body.addView(actions);gap(body,8);
-    pingStatus=text(QuickPing.ACTIVE.get()?tx("سنجش اتصال · ","Testing · ")+QuickPing.completed+" / "+QuickPing.total:tx("پینگ HTTPS از داخل کانفیگ؛ به ترتیب از بالا به پایین", "HTTPS through each profile, from top to bottom"),12,MUTED,false);
+    body.addView(actions);gap(body,10);
+    pingStatus=text(QuickPing.ACTIVE.get()?tx("در حال تست گروهی…","Testing list…"):tx("پینگ واقعی؛ نمایش از کمترین تأخیر", "Verified ping; lowest latency first"),12,MUTED,false);
     right(pingStatus);body.addView(pingStatus);gap(body,8);
     LinearLayout filters=row();
     filters.addView(actionButton(tx("لیست: ", "List: ")+selectedGroupName(),this::selectServerGroup),new LinearLayout.LayoutParams(0,-2,3));
@@ -933,7 +917,7 @@ public final class MainActivity extends Activity {
 
   void fillServers(LinearLayout list, String query) {
     if(!(list.getTag() instanceof ServerListAdapter)) {
-      list.removeAllViews();serverAdapter=new ServerListAdapter(this,store.prefs.getString("serverLayout","detail"));list.setTag(serverAdapter);
+      list.removeAllViews();serverAdapter=new ServerListAdapter(this,"detail");list.setTag(serverAdapter);
       ListView virtual=new ListView(this);virtual.setDivider(null);virtual.setCacheColorHint(android.graphics.Color.TRANSPARENT);virtual.setClipToPadding(false);virtual.setItemsCanFocus(true);virtual.setAdapter(serverAdapter);
       TextView empty=text(tx("در حال آماده‌سازی فهرست…","Preparing server list…"),15,MUTED,false);empty.setGravity(Gravity.CENTER);list.addView(empty,new LinearLayout.LayoutParams(-1,-2));virtual.setEmptyView(empty);list.addView(virtual,new LinearLayout.LayoutParams(-1,0,1));
     }
@@ -1000,13 +984,13 @@ public final class MainActivity extends Activity {
     String code=CountryNames.country(p.name);
     if(code.isEmpty())return tx("کشور نامشخص", "Unknown country");
     String flag=new String(Character.toChars(0x1F1E6+code.charAt(0)-'A'))+new String(Character.toChars(0x1F1E6+code.charAt(1)-'A'));
-    return flag+" "+new Locale("",code).getDisplayCountry(Language.english || !store.prefs.getBoolean("translateNames",true)?Locale.ENGLISH:Locale.forLanguageTag("fa"));
+    return flag+" "+CountryNames.countryName(code,Language.english || !translateProfileNames());
   }
 
   String pingLabel(Profile p) {
-    if(QuickPing.RUNNING.contains(p.id))return p.id.equals(QuickPing.currentId)?tx("در حال سنجش…", "Measuring…"):tx("در صف…", "Queued…");
+    if(QuickPing.RUNNING.contains(p.id))return tx("در حال تست", "Testing");
     if(p.pingStatus>0)return p.pingStatus+" ms";
-    return p.pingStatus==-2?tx("قالب پشتیبانی‌نشده", "Unsupported format"):p.pingStatus==-1?tx("بی‌پاسخ ↻", "Timeout ↻"):tx("پینگ ↻", "Ping ↻");
+    return p.pingStatus==-2?tx("پشتیبانی نشد", "Unsupported"):p.pingStatus==-1?tx("بی‌پاسخ", "Timeout"):tx("تست پینگ", "Test ping");
   }
 
   void pingProfile(Profile p) {
@@ -1015,7 +999,7 @@ public final class MainActivity extends Activity {
 
   void updateBestProgress() {
     if (pingStatus != null && (QuickPing.ACTIVE.get()||NexoraVpnService.searchingBest)) pingStatus.setText(QuickPing.ACTIVE.get()
-        ? tx("سنجش واقعی اتصال · ", "Testing connection · ")+"\u2066"+QuickPing.completed+" / "+QuickPing.total+"\u2069"
+        ? tx("در حال تست گروهی…", "Testing list…")
         : NexoraVpnService.message);
     if (serverAdapter != null && page.equals("servers")) serverAdapter.notifyDataSetChanged();
   }
@@ -1033,7 +1017,7 @@ public final class MainActivity extends Activity {
       Language.t("حذف")
     };
     return new AlertDialog.Builder(this)
-        .setTitle(p.name)
+        .setTitle(displayName(p))
         .setItems(
             options,
             (d, w) -> {
@@ -1140,7 +1124,7 @@ public final class MainActivity extends Activity {
       image.setAdjustViewBounds(true);
       image.setPadding(dp(24), dp(24), dp(24), dp(24));
       new AlertDialog.Builder(this)
-          .setTitle(p.name)
+          .setTitle(displayName(p))
           .setView(image)
           .setPositiveButton(Language.t("بستن"), null)
           .show();
@@ -1154,7 +1138,7 @@ public final class MainActivity extends Activity {
   String groupDisplayName(JSONObject group){return CountryNames.label(group.optString("name",tx("اشتراک بدون نام","Unnamed subscription")),translateProfileNames(),Language.english);}
 
   String displayName(Profile p) {
-    return CountryNames.label(p.name, store.prefs.getBoolean("translateNames", true), Language.english);
+    return CountryNames.profileLabel(p,translateProfileNames(),Language.english);
   }
 
   void ping(boolean choose) {
@@ -1174,9 +1158,9 @@ public final class MainActivity extends Activity {
     io.execute(()->{
       try {
         QuickPing.test(this,profiles,(done,total,p)->ui(()->{
-          if(pingStatus!=null)pingStatus.setText(tx("سنجش واقعی اتصال · ","Testing connection · ")+"\u2066"+done+" / "+total+"\u2069");
+          if(pingStatus!=null)pingStatus.setText(tx("در حال تست گروهی…","Testing list…"));
           if(pingAction!=null)pingAction.setText(tx("توقف تست","Stop test"));
-          if(serverAdapter!=null)serverAdapter.notifyDataSetChanged();
+          if(serverAdapter!=null&&(done==0||done==total))serverAdapter.notifyDataSetChanged();
         }),()->!alive);
       }catch(Exception error){ui(()->toast(tx("تست پینگ اجرا نشد","Could not run ping test")));}
       finally {
@@ -1184,9 +1168,8 @@ public final class MainActivity extends Activity {
         ui(()->{
           ownsPing=false;
           if(pingAction!=null)pingAction.setText(tx("تست پینگ","Ping list"));
-          long success=profiles.stream().filter(p->p.pingStatus>0).count();
-          if(pingStatus!=null)pingStatus.setText((QuickPing.cancelled?tx("متوقف شد · ","Stopped · "):tx("تمام شد · ","Completed · "))+"\u2066"+success+" / "+profiles.size()+"\u2069"+tx(" اتصال تأیید شد"," connections verified"));
-          if(serverAdapter!=null)serverAdapter.notifyDataSetChanged();
+          if(pingStatus!=null)pingStatus.setText(QuickPing.cancelled?tx("تست متوقف شد","Test stopped"):tx("تست تمام شد","Test completed"));
+          if(serverList!=null && page.equals("servers"))fillServers(serverList,serverQuery);
         });
       }
     });
@@ -1228,7 +1211,7 @@ public final class MainActivity extends Activity {
                     profiles,
                     speed,
                     (done, total, p) ->
-                        ui(() -> progress.setMessage(done + " / " + total + " · " + p.name)));
+                        ui(() -> progress.setMessage(done + " / " + total + " · " + displayName(p))));
             ui(
                 () -> {
                   progress.dismiss();
@@ -1379,90 +1362,23 @@ public final class MainActivity extends Activity {
     }
     if (activeSheet != null && activeSheet.isShowing()) return;
     importCountBefore = store.snapshot().size();
-    LinearLayout content = column();
-    content.setPadding(dp(22), dp(18), dp(22), dp(24));
-    TextView title = text(tx("افزودن اتصال", "Add a connection"), 23, INK, true);
-    right(title);
-    content.addView(title);
-    gap(content, 6);
-    TextView hint =
-        text(
-            tx(
-                "اشتراک، کانفیگ یا فایل؛ روش دلخواهت را انتخاب کن",
-                "Subscriptions, configurations or files. Choose how to import."),
-            12,
-            MUTED,
-            false);
-    right(hint);
-    content.addView(hint);
-    gap(content, 20);
-    addImportChoice(
-        content,
-        "qr",
-        "QR Sync · Nexora",
-        tx("انتقال انتخابی بین گوشی و ویندوز", "Selected transfers between Android and Windows"),
-        () -> startActivityForResult(new Intent(this, TransferActivity.class), 14));
-    addImportChoice(
-        content,
-        "clipboard",
-        tx("از کلیپ‌بورد", "From clipboard"),
-        tx("تشخیص خودکار لینک و چند کانفیگ", "Detect links and multiple configurations"),
-        this::clipboard);
-    addImportChoice(
-        content,
-        "plus",
-        tx("لینک اشتراک یا کانفیگ", "Subscription or configuration"),
-        "VLESS · Reality · Hysteria 2 · Trojan · Shadowsocks · TUIC · DNSTT",
-        () -> rawImportDialog(""));
-    addImportChoice(
-        content, "plus", "DNSTT",
-        tx("دامنه تونل، کلید عمومی و DNS", "Tunnel domain, public key and DNS"),
-        this::dnsttProfile);
-    addImportChoice(
-        content,
-        "qr",
-        tx("اسکن کد QR", "Scan QR code"),
-        tx("اسکن داخل قاب اختصاصی", "Scan inside the dedicated frame"),
-        this::scan);
-    addImportChoice(
-        content,
-        "servers",
-        tx("فایل کانفیگ", "Configuration file"),
-        tx("فایل کانفیگ یا نسخهٔ پشتیبان","Configuration or backup file"),
-        () ->
-            startActivityForResult(
-                new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .setType("*/*")
-                    .addCategory(Intent.CATEGORY_OPENABLE),
-                12));
-    addImportChoice(
-        content,
-        "settings",
-        tx("ساخت دستی V2Ray", "Manual V2Ray configuration"),
-        tx("آدرس، پورت، امنیت و انتقال", "Address, port, security and transport"),
-        this::manualProfile);
-    addImportChoice(content, "servers", tx("فایل OpenVPN یا WireGuard", "OpenVPN or WireGuard file"),
-        tx("واردکردن فایل و اتصال مستقیم در Nexora", "Import and connect directly in Nexora"),
-        () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), 12));
-    addImportChoice(content, "settings", "SSH",
-        tx("تونل SSH با موتور داخلی Nexora", "SSH tunnel through Nexora’s built-in engine"), this::sshImportDialog);
-    ScrollView sheetScroll = new ScrollView(this);
-    sheetScroll.addView(content);
-    Dialog d = new Dialog(this);
-    activeSheet = d;
-    d.setContentView(sheetScroll);
-    if (d.getWindow() != null) {
-      d.getWindow().setBackgroundDrawable(shape(BG, 26));
-      d.getWindow().setLayout(-1, -2);
-      d.getWindow().setGravity(Gravity.BOTTOM);
-    }
-    d.show();
-    d.getWindow().setLayout(-1, -2);
-    if (motionEnabled()) {
-      content.setTranslationY(dp(80));
-      content.setAlpha(0);
-      content.animate().translationY(0).alpha(1).setDuration(280).start();
-    }
+    LinearLayout content=column();content.setPadding(dp(20),dp(10),dp(20),dp(20));
+    View handle=new View(this);handle.setBackground(shape(LINE,3));LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(34),dp(4));hp.gravity=Gravity.CENTER_HORIZONTAL;hp.bottomMargin=dp(14);content.addView(handle,hp);
+    LinearLayout heading=row();TextView title=text(tx("افزودن اتصال","Add a connection"),21,INK,true);right(title);
+    View close=icon("close",tx("بستن","Close"),()->{if(activeSheet!=null)activeSheet.dismiss();});
+    if(Language.english){weighted(heading,title);heading.addView(close);}else{heading.addView(close);weighted(heading,title);}content.addView(heading);gap(content,12);
+    LinearLayout choices=column();choices.setBackground(shape(CARD,16));choices.setClipToOutline(true);content.addView(choices);
+    addImportChoice(choices,"link",tx("لینک اشتراک یا کانفیگ","Subscription or configuration"),"",()->rawImportDialog(""));
+    addImportChoice(choices,"qr",tx("اسکن QRCode","Scan QRCode"),"",this::scan);
+    addImportChoice(choices,"sync","QR Sync · Nexora","",()->startActivityForResult(new Intent(this,TransferActivity.class),14));
+    addImportChoice(choices,"file",tx("فایل OpenVPN یا WireGuard","OpenVPN or WireGuard file"),"",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),12));
+    addImportChoice(choices,"terminal","SSH","",this::sshImportDialog);
+    addImportChoice(choices,"globe","DNSTT","",this::dnsttProfile);
+    ScrollView sheetScroll=new ScrollView(this);sheetScroll.setFillViewport(false);sheetScroll.addView(content);
+    Dialog dialog=new Dialog(this);activeSheet=dialog;dialog.setContentView(sheetScroll);dialog.show();
+    android.view.Window window=dialog.getWindow();
+    if(window!=null){window.setBackgroundDrawable(shape(BG,24));window.setGravity(Gravity.BOTTOM);window.setLayout(-1,-2);window.setDimAmount(.45f);}
+    if(motionEnabled()){content.setTranslationY(dp(24));content.setAlpha(0);content.animate().translationY(0).alpha(1).setDuration(180).start();}
   }
 
   void importComplete() {
@@ -1491,12 +1407,6 @@ public final class MainActivity extends Activity {
     }));dialog.show();
   }
 
-  void connectionMode() {
-    choice(tx("حالت اتصال", "Connection mode"), new String[]{tx("TUN / VPN · کل دستگاه", "TUN / VPN · entire device"),tx("فقط پروکسی · SOCKS5 / HTTP محلی", "Proxy only · local SOCKS5 / HTTP")}, index -> {
-      store.prefs.edit().putString("connectionMode",index==0?"tun":"proxy").apply();render();if(running())toast(tx("حالت انتخاب‌شده در اتصال بعدی اعمال می‌شود","The selected mode applies on the next connection"));
-    });
-  }
-
   LinearLayout settingsCard() {
     LinearLayout c=card();GradientDrawable border=shape(CARD,16);
     border.setStroke(dp(1),palette.light ? LINE : palette.tint(.38f));c.setBackground(border);
@@ -1504,23 +1414,16 @@ public final class MainActivity extends Activity {
     c.setClipToOutline(true);c.setMinimumHeight(dp(76));return c;
   }
 
-  void addImportChoice(LinearLayout box, String icon, String title, String sub, Runnable action) {
-    LinearLayout c = settingsCard(), r = row();
-    r.addView(new IconView(this, icon, GOLD), new LinearLayout.LayoutParams(dp(40), dp(42)));
-    LinearLayout info = column();
-    TextView name = text(title, 15, INK, true), detail = text(sub, 11, MUTED, false);
-    right(name);
-    right(detail);
-    info.addView(name);
-    info.addView(detail);
-    weighted(r, info);
-    c.addView(r);
-    c.setOnClickListener(
-        v -> {
-          action.run();
-        });
-    box.addView(c);
-    gap(box, 8);
+  void addImportChoice(LinearLayout box,String kind,String title,String sub,Runnable action){
+    if(box.getChildCount()>0){View divider=new View(this);divider.setBackgroundColor(LINE);LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(-1,1);dp.setMargins(dp(16),0,dp(16),0);box.addView(divider,dp);}
+    LinearLayout row=row();row.setMinimumHeight(dp(60));row.setPadding(dp(12),dp(6),dp(12),dp(6));
+    row.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(palette.tint(.12f)),shape(CARD,0),null));
+    IconView icon=new IconView(this,kind,GOLD);TextView name=text(title,15,INK,false);right(name);name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    IconView arrow=new IconView(this,Language.english?"next":"back",MUTED);
+    if(Language.english){row.addView(icon,new LinearLayout.LayoutParams(dp(36),dp(40)));weighted(row,name);row.addView(arrow,new LinearLayout.LayoutParams(dp(24),dp(32)));}
+    else{row.addView(arrow,new LinearLayout.LayoutParams(dp(24),dp(32)));weighted(row,name);row.addView(icon,new LinearLayout.LayoutParams(dp(36),dp(40)));}
+    row.setContentDescription(title);row.setFocusable(true);row.setTag("import-choice:"+kind);
+    row.setOnClickListener(v->{if(activeSheet!=null)activeSheet.dismiss();action.run();});box.addView(row);
   }
 
   void dnsttProfile() {
@@ -1656,19 +1559,20 @@ public final class MainActivity extends Activity {
   void renderSettings() {
     header(tx(Language.t("تنظیمات"), "Settings"), tx("تنظیمات برنامه و اتصال", "App and connection preferences"));
     ScrollView scroll = new ScrollView(this);
+    settingsScroll=scroll; scrollCategory=settingsCategory;
+    int restoreY=settingsScrollY;
+    scroll.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){
+      public boolean onPreDraw(){scroll.getViewTreeObserver().removeOnPreDrawListener(this);scroll.scrollTo(0,restoreY);return true;}
+    });
     LinearLayout list = column();
     scroll.addView(list);
     body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     if (settingsCategory.isEmpty()) {
       section(list, tx("اتصال و شبکه", "Connection & network"));
-      setting(list, tx("حالت اتصال", "Connection mode"), tx("VPN کامل یا فقط پروکسی", "Full VPN or proxy only"), () -> openSettings("connection"));
       setting(list, tx("مسیریابی و DNS", "Routing & DNS"), tx("برنامه‌ها، دامنه‌ها و فیلترها", "Apps, domains and filters"), () -> openSettings("routing"));
-      setting(list, tx("اشتراک‌ها و فایل‌ها", "Subscriptions & files"), tx("مدیریت و تازه‌سازی اشتراک‌ها", "Manage and refresh subscriptions"), () -> openSettings("subscriptions"));
       section(list, tx("برنامه", "Application"));
-      setting(list, tx("ظاهر", "Appearance"), tx("تم، رنگ و چیدمان سرورها", "Theme, accent and server layout"), () -> openSettings("appearance"));
+      setting(list, tx("ظاهر", "Appearance"), tx("انتخاب تم", "Choose a theme"), () -> openSettings("appearance"));
       setting(list, tx("عمومی و زبان", "General & language"), tx("زبان و رفتار برنامه", "Language and app behavior"), () -> openSettings("general"));
-      setting(list, tx("پس‌زمینه و ویجت", "Background & widget"), tx("باتری و کنترل اتصال از صفحه اصلی", "Battery and home-screen connection controls"), () -> openSettings("background"));
-      setting(list, tx("به‌روزرسانی", "Updates"), BuildConfig.VERSION_NAME, () -> openSettings("updates"));
       return;
     }
     list.addView(
@@ -1688,55 +1592,18 @@ public final class MainActivity extends Activity {
 
         toggle(
             list,
-            tx("اتصال هنگام بازشدن برنامه", "Connect when the app opens"),
-            tx(
-                "پس از انتخاب زبان و وجود کانفیگ؛ نیازمند مجوز VPN",
-                "Requires a saved profile and Android VPN permission"),
-            "connectOnOpen");
-        toggle(
-            list,
             tx("پرسش پیش از قطع اتصال", "Confirm disconnect"),
             tx("جلوگیری از لمس ناخواسته", "Prevent accidental disconnects"),
             "confirmDisconnect");
         break;
-      case "personalization":
-        personalizationSettings(list);
-        break;
       case "appearance":
         appearanceSettings(list);
-        break;
-      case "connection":
-        setting(list, tx("حالت اتصال", "Connection mode"),
-            store.prefs.getString("connectionMode", "tun").equals("proxy")
-                ? tx("فقط پروکسی · SOCKS5 / HTTP", "Proxy only · SOCKS5 / HTTP")
-                : tx("TUN / VPN · ترافیک کل دستگاه", "TUN / VPN · device traffic"), this::connectionMode);
-        setting(list, tx("پورت‌های پروکسی", "Proxy ports"), "SOCKS5 / HTTP", () -> openSettings("ports"));
-        setting(list, tx("تنظیمات پیشنهادی", "Recommended settings"),
-            tx("آماده استفاده؛ نیازی به تغییر نیست", "Ready to use with the standard defaults"),
-            () -> { store.prefs.edit().putString("dns","1.1.1.1").putString("dnsStrategy","UseIPv4")
-                .putBoolean("fragmentTls",false).putBoolean("lan",false).putInt("socksPort",10808)
-                .putInt("httpPort",10809).putBoolean("speedFirst",false).apply();render(); });
-        setting(list,tx("تست پینگ", "Ping test"),tx("تأخیر HTTPS از داخل کانفیگ؛ بدون قطع اتصال فعال", "HTTPS through each profile; keeps the active connection"),()->ping(false));
-        section(list, tx("تنظیمات اتصال", "Connection settings"));
-        toggle(
-            list,
-            tx("Fragment کردن TLS ClientHello", "Fragment TLS ClientHello"),
-            tx(
-                "برای VLESS، VMess و Trojan سازگار؛ ممکن است سرعت را کم کند و دورزدن فیلتر را تضمین نمی‌کند",
-                "For compatible VLESS, VMess and Trojan profiles; may reduce speed and does not guarantee DPI bypass"),
-            "fragmentTls");
-        setting(
-            list,
-            tx("بهترین سرور و اتصال", "Find best server & connect"),
-            tx(
-                "پینگ گروهی، سپس اتصال از کمترین پینگ؛ با تلاش خودکار برای سرور بعدی",
-                "Rank verified latency, connect, and retry the next server on failure"),
-            this::bestServer);
         break;
       case "routing":
         setting(list, "DNS", store.prefs.getString("dns", "1.1.1.1"), () -> openSettings("dns"));
         setting(list, tx("فیلتر دامنه‌ها", "Domain filters"), tx("تبلیغات و محتوای بزرگسال", "Ads and adult domains"), () -> openSettings("blocking"));
         section(list, tx("تقسیم تونل", "Split tunneling"));
+        toggle(list,tx("فقط برنامه‌های انتخاب‌شده از VPN","Only selected apps use VPN"),tx("بقیهٔ برنامه‌ها از اینترنت عادی استفاده می‌کنند؛ پس از تغییر دوباره وصل شوید","Other apps use the regular internet; reconnect after changes"),"appsOnlySelected");
         toggle(
             list,
             tx("سایت‌های ایران مستقیم باز شوند", "Route Iranian destinations directly"),
@@ -1744,8 +1611,8 @@ public final class MainActivity extends Activity {
             "iran");
         setting(
             list,
-            tx(Language.t("برنامه‌های خارج از VPN"), "Apps outside VPN"),
-            store.prefs.getStringSet("excludedApps", Collections.emptySet()).size()
+            store.prefs.getBoolean("appsOnlySelected",false)?tx("برنامه‌های داخل VPN","Apps using VPN"):tx(Language.t("برنامه‌های خارج از VPN"), "Apps outside VPN"),
+            store.prefs.getStringSet(store.prefs.getBoolean("appsOnlySelected",false)?"includedApps":"excludedApps", Collections.emptySet()).size()
                 + tx(" برنامه", " apps"),
             this::apps);
         setting(
@@ -1761,13 +1628,6 @@ public final class MainActivity extends Activity {
                       store.prefs.edit().putString("bypass", DomainInput.normalize(value)).apply();
                       render();
                     }));
-        setting(
-            list,
-            tx("جلوگیری از اینترنت بدون VPN", "Block internet without VPN"),
-            tx(
-                "با قطع VPN، اینترنت هم قطع می‌شود. فعال‌سازی در تنظیمات VPN اندروید.",
-                "Stops internet access when VPN disconnects. Enable in Android VPN settings."),
-            () -> startActivity(new Intent(Settings.ACTION_VPN_SETTINGS)));
         break;
       case "blocking":
         section(list, tx("فیلتر دامنه در تونل", "Domain filtering inside the tunnel"));
@@ -1816,86 +1676,6 @@ public final class MainActivity extends Activity {
                       render();
                     }));
         break;
-      case "subscriptions":
-        section(list, tx(Language.t("اشتراک‌ها"), "Subscriptions"));
-        setting(
-            list,
-            tx("مدیریت اشتراک‌ها", "Manage subscriptions"),
-            tx("نام، به‌روزرسانی و حذف", "Rename, update and remove"),
-            this::groups);
-        setting(
-            list,
-            tx("افزودن اتصال", "Add connection"),
-            tx("کد QR، کلیپ‌بورد و فایل کانفیگ", "QR code, clipboard and profile files"),
-            () -> importDialog(""));
-        toggle(
-            list,
-            tx("به‌روزرسانی خودکار اشتراک", "Automatic subscription refresh"),
-            tx("در پس‌زمینه و هنگام بازشدن برنامه؛ با اینترنت فعال", "In the background and on app open, when online"),
-            "autoSubscriptions");
-        setting(
-            list,
-            tx("بازه تازه‌سازی", "Refresh interval"),
-            store.prefs.getInt("subscriptionHours", 6) + tx(" ساعت", " hours"),
-            () ->
-                choice(
-                    tx("بازه تازه‌سازی", "Refresh interval"),
-                    new String[] {tx("۱ ساعت", "1 hour"), tx("۶ ساعت", "6 hours"), tx("۱۲ ساعت", "12 hours"), tx("۲۴ ساعت", "24 hours")},
-                    w -> {
-                      store
-                          .prefs
-                          .edit()
-                          .putInt("subscriptionHours", new int[] {1, 6, 12, 24}[w])
-                          .apply();
-                      SubscriptionRefreshJob.schedule(this);
-                      render();
-                    }));
-        break;
-      case "background":
-        section(list, tx("پس‌زمینه", "Background"));
-        setting(
-            list,
-            tx("باتری بدون محدودیت", "Unrestricted battery"),
-            tx(
-                "برای حفظ اتصال هنگام خاموش‌بودن صفحه",
-                "Keep the connection active while the screen is off"),
-            this::batterySettings);
-        setting(list, tx("ویجت اتصال", "Connection widget"),
-            tx("ویجت Nexora را از صفحه اصلی اضافه کنید؛ اتصال، قطع و خطا را نشان می‌دهد", "Add the Nexora home-screen widget for connection controls and status"),
-            () -> { if (Build.VERSION.SDK_INT >= 26) {
-              android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(this);
-              manager.requestPinAppWidget(new ComponentName(this, ir.nexora.android.vpn.ConnectionWidget.class), null, null);
-            } else toast(tx("ویجت را از صفحه اصلی گوشی اضافه کن", "Add the widget from your home screen")); });
-        break;
-      case "ports":
-        section(list, tx("پروکسی محلی", "Local proxy"));
-        setting(
-            list,
-            "SOCKS5",
-            String.valueOf(store.prefs.getInt("socksPort", 10808)),
-            () -> portSetting("socksPort", 10808));
-        setting(
-            list,
-            "HTTP",
-            String.valueOf(store.prefs.getInt("httpPort", 10809)),
-            () -> portSetting("httpPort", 10809));
-        toggle(
-            list,
-            tx("اشتراک روی شبکه محلی", "Share on local network"),
-            tx(
-                "دستگاه‌های همین شبکه می‌توانند بدون رمز از پروکسی استفاده کنند؛ فقط شبکه مطمئن",
-                "Devices on this LAN can use the proxy without a password. Use a trusted network."),
-            "lan");
-        break;
-      case "updates":
-        section(list, tx(Language.t("به‌روزرسانی"), "Updates"));
-        if(pendingApk!=null && pendingApk.isFile()) setting(list,tx("نصب به‌روزرسانی دریافت‌شده", "Install downloaded update"),tx("با تأیید نصب‌کننده اندروید", "Confirm with the Android installer"),this::installUpdate);
-        setting(
-            list,
-            tx("بررسی نسخه جدید", "Check for updates"),
-            BuildConfig.VERSION_NAME,
-            () -> checkUpdates(true));
-        break;
     }
     if(!Arrays.asList("connection","routing","blocking","dns","ports").contains(settingsCategory))return;
     TextView foot =
@@ -1927,25 +1707,6 @@ public final class MainActivity extends Activity {
         .show();
   }
 
-  void portSetting(String key, int fallback) {
-    editText(
-        key,
-        String.valueOf(store.prefs.getInt(key, fallback)),
-        false,
-        v -> {
-          int n = Integer.parseInt(v);
-          if (n == DnsttConfig.PORT || n < 1024
-              || n > 65535
-              || n
-                  == store.prefs.getInt(
-                      key.equals("socksPort") ? "httpPort" : "socksPort",
-                      key.equals("socksPort") ? 10809 : 10808))
-            throw new IllegalArgumentException();
-          store.prefs.edit().putInt(key, n).apply();
-          render();
-        });
-  }
-
   void appearanceSettings(LinearLayout list) {
     section(
         list,
@@ -1969,219 +1730,18 @@ public final class MainActivity extends Activity {
                 true);
         name.setGravity(Gravity.CENTER);
         sw.addView(name);
-        sw.setOnClickListener(v -> { store.prefs.edit().putString("theme", Palette.KEYS[index]).remove("accent").apply(); render(); });
+        sw.setOnClickListener(v -> confirm(tx("آیا این تم اعمال شود؟", "Apply this theme?"), () -> { store.prefs.edit().putString("theme", Palette.KEYS[index]).apply(); render(); }));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
         lp.setMargins(dp(4), dp(4), dp(4), dp(4));
         r.addView(sw, lp);
       }
       list.addView(r);
     }
-    section(list, tx("چیدمان سرورها", "Server layout"));
-    layoutCards(list);
-    setting(list,tx("شخصی‌سازی و قالب من", "Personalization & my preset"),
-        tx("شکل دکمه، فاصله‌ها، گوشه‌ها و ذخیره قالب", "Button shape, spacing, corners and saved appearance"),
-        () -> openSettings("personalization"));
-    TextView hint = text(tx("رنگ تأکیدی روی دکمه اتصال، انتخاب سرور و نمودارها اعمال می‌شود.", "The accent colors the connect button, selected server and charts."), 14, MUTED, false); right(hint); list.addView(hint);
-    setting(
-        list,
-        tx("حالت روشن و تاریک", "Light & dark mode"),
-        appearanceModeLabel(),
-        () ->
-            choice(
-                tx("حالت نمایش", "Appearance mode"),
-                new String[] {
-                  tx("طبق پوسته", "Theme default"),
-                  tx("تاریک", "Dark"),
-                  tx("روشن", "Light"),
-                  tx("طبق سیستم", "System")
-                },
-                w -> {
-                  store
-                      .prefs
-                      .edit()
-                      .putString(
-                          "appearanceMode", new String[] {"theme", "dark", "light", "system"}[w])
-                      .apply();
-                  render();
-                }));
-    setting(
-        list,
-        tx("رنگ دلخواه", "Custom accent"),
-        store.prefs.getString("accent", tx("رنگ پوسته", "Theme accent")),
-        () ->
-            editText(
-                tx("کد رنگ؛ مثال #22D3EE", "Color code, e.g. #22D3EE"),
-                store.prefs.getString("accent", "#FFB52E"),
-                false,
-                v -> {
-                  if (!v.matches("#[A-Fa-f0-9]{6}")) throw new IllegalArgumentException();
-                  store.prefs.edit().putString("accent", v).apply();
-                  render();
-                }));
-  }
-
-  void personalizationSettings(LinearLayout list) {
-    setting(
-        list,
-        tx("بازگشت به رنگ پوسته", "Reset accent"),
-        tx("حذف رنگ سفارشی", "Remove custom accent"),
-        () -> {
-          store.prefs.edit().remove("accent").apply();
-          render();
-        });
-    setting(
-        list,
-        tx("شکل دکمه اتصال", "Connection button shape"),
-        buttonShapeLabel(),
-        () ->
-            choice(
-                tx("شکل دکمه", "Button shape"),
-                new String[] {
-                  tx("دایره", "Circle"),
-                  tx("چهارگوش گرد", "Rounded square"),
-                  tx("شش‌ضلعی", "Hexagon"),
-                  tx("سپر", "Shield")
-                },
-                w -> {
-                  store
-                      .prefs
-                      .edit()
-                      .putString(
-                          "buttonShape", new String[] {"circle", "rounded", "hexagon", "shield"}[w])
-                      .apply();
-                  render();
-                }));
-    setting(
-        list,
-        tx("اندازه دکمه اتصال", "Connection button size"),
-        store.prefs.getInt("buttonSize", 238) + " dp",
-        () ->
-            choice(
-                tx("اندازه", "Size"),
-                new String[] {tx("کوچک", "Small"), tx("متوسط", "Medium"), tx("بزرگ", "Large")},
-                w -> {
-                  store.prefs.edit().putInt("buttonSize", new int[] {166, 200, 238}[w]).apply();
-                  render();
-                }));
-    setting(
-        list,
-        tx("گوشه‌ها", "Corner roundness"),
-        tx("قابل تغییر برای همه پوسته‌ها", "Applies across themes"),
-        () ->
-            choice(
-                tx("گوشه‌ها", "Roundness"),
-                new String[] {
-                  tx("صاف", "Square"), tx("معمولی", "Standard"), tx("گردتر", "Rounded")
-                },
-                w -> {
-                  store.prefs.edit().putFloat("roundness", new float[] {0, .65f, 1.2f}[w]).apply();
-                  render();
-                }));
-    setting(
-        list,
-        tx("فاصله اجزا", "Spacing"),
-        tx("فشرده، معمولی یا آزاد", "Compact, standard or spacious"),
-        () ->
-            choice(
-                tx("فاصله‌ها", "Spacing"),
-                new String[] {
-                  tx("فشرده", "Compact"), tx("معمولی", "Standard"), tx("آزاد", "Spacious")
-                },
-                w -> {
-                  store.prefs.edit().putFloat("density", new float[] {.8f, 1, 1.2f}[w]).apply();
-                  render();
-                }));
-    setting(
-        list,
-        tx("ذخیره قالب من", "Save my preset"),
-        tx("پوسته و تنظیمات ظاهری با یک نام", "Save appearance with a name"),
-        () ->
-            editText(
-                tx("نام قالب", "Preset name"),
-                "",
-                false,
-                name -> {
-                  JSONObject o = new JSONObject();
-                  for (String key :
-                      new String[] {"theme", "appearanceMode", "accent", "buttonShape"})
-                    o.put(key, store.prefs.getString(key, ""));
-                  o.put("buttonSize", store.prefs.getInt("buttonSize", 238))
-                      .put("roundness", store.prefs.getFloat("roundness", 1))
-                      .put("density", store.prefs.getFloat("density", 1));
-                  store
-                      .prefs
-                      .edit()
-                      .putString("presetName", name)
-                      .putString("preset", o.toString())
-                      .apply();
-                  render();
-                }));
-    if (store.prefs.contains("preset"))
-      setting(
-          list,
-          tx("بارگذاری قالب من", "Load my preset"),
-          store.prefs.getString("presetName", ""),
-          () -> {
-            try {
-              JSONObject o = new JSONObject(store.prefs.getString("preset", "{}"));
-              android.content.SharedPreferences.Editor e = store.prefs.edit();
-              for (String key : new String[] {"theme", "appearanceMode", "accent", "buttonShape"})
-                e.putString(key, o.optString(key));
-              e.putInt("buttonSize", o.optInt("buttonSize", 238))
-                  .putFloat("roundness", (float) o.optDouble("roundness", 1))
-                  .putFloat("density", (float) o.optDouble("density", 1))
-                  .apply();
-              render();
-            } catch (Exception ex) {
-              toast(tx("قالب خوانده نشد", "Cannot read preset"));
-            }
-          });
-
-  }
-
-  String buttonShapeLabel() {
-    switch(store.prefs.getString("buttonShape","circle")){
-      case "rounded": return tx("چهارگوش گرد","Rounded square");
-      case "hexagon": return tx("شش‌ضلعی","Hexagon");
-      case "shield": return tx("سپر","Shield");
-      default: return tx("دایره","Circle");
-    }
   }
 
   String dnsStrategyLabel() {
     String key=store.prefs.getString("dnsStrategy","UseIPv4");
     return key.equals("UseIPv4") ? tx("فقط IPv4", "IPv4 only") : key.equals("UseIPv6") ? tx("فقط IPv6", "IPv6 only") : "IPv4 + IPv6";
-  }
-
-  String appearanceModeLabel() {
-    switch (store.prefs.getString("appearanceMode", "theme")) {
-      case "dark": return tx("تاریک", "Dark");
-      case "light": return tx("روشن", "Light");
-      case "system": return tx("طبق سیستم", "System");
-      default: return tx("طبق پوسته", "Theme default");
-    }
-  }
-
-  void previewTheme(int index) {
-    String old = store.prefs.getString("theme", "original");
-    store.prefs.edit().putString("theme", Palette.KEYS[index]).apply();
-    render();
-    new AlertDialog.Builder(this)
-        .setTitle(tx("پیش‌نمایش پوسته", "Theme preview"))
-        .setMessage(tx("این پوسته ذخیره شود؟", "Keep this theme?"))
-        .setPositiveButton(tx("اعمال", "Apply"), (d, w) -> {})
-        .setNegativeButton(
-            tx("برگشت", "Revert"),
-            (d, w) -> {
-              store.prefs.edit().putString("theme", old).apply();
-              render();
-            })
-        .setOnCancelListener(
-            d -> {
-              store.prefs.edit().putString("theme", old).apply();
-              render();
-            })
-        .show();
   }
 
   void batterySettings() {
@@ -2211,6 +1771,16 @@ public final class MainActivity extends Activity {
     startActivity(i);
   }
 
+  void offerWidgetSetup(){
+    if(updateRequired() || Build.VERSION.SDK_INT<26 || store.prefs.getBoolean("widgetSetup214",false))return;
+    android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(this);
+    if(manager.getAppWidgetIds(new ComponentName(this,ir.nexora.android.vpn.ConnectionWidget.class)).length>0){store.prefs.edit().putBoolean("widgetSetup214",true).apply();return;}
+    if(manager.isRequestPinAppWidgetSupported()){
+      store.prefs.edit().putBoolean("widgetSetup214",true).apply();
+      manager.requestPinAppWidget(new ComponentName(this,ir.nexora.android.vpn.ConnectionWidget.class),null,null);
+    }
+  }
+
   boolean offerBatterySetup(){
     if(store.prefs.getBoolean("batteryPromptShown",false)||updateRequired())return false;
     PowerManager power=getSystemService(PowerManager.class);
@@ -2219,7 +1789,7 @@ public final class MainActivity extends Activity {
     new AlertDialog.Builder(this).setTitle(tx("جلوگیری از قطع اتصال","Keep the connection active"))
         .setMessage(tx("برای قطع‌نشدن VPN با خاموش‌شدن صفحه، محدودیت باتری Nexora را بردارید. در تنظیمات باتری گوشی حالت «بدون محدودیت / Unrestricted» را انتخاب کنید.","Allow Nexora to run without battery restrictions so the VPN can stay connected when the screen turns off. Select Unrestricted in your phone's battery settings."))
         .setPositiveButton(tx("تنظیم باتری","Battery settings"),(d,w)->batterySettings())
-        .setNegativeButton(tx("بعداً","Later"),null).show();return true;
+        .setNegativeButton(tx("بعداً","Later"),(d,w)->offerWidgetSetup()).show();return true;
   }
 
   void testCurrent() {
@@ -2272,6 +1842,28 @@ public final class MainActivity extends Activity {
   private File pendingApk;
   private boolean downloadingUpdate, checkingUpdate;
   private AlertDialog updateDialog;
+  private long lastUpdateCheck;
+  private int automaticUpdateAttempt;
+  private boolean automaticUpdatePending;
+
+  // Only act in the foreground, once per version per opening. A canceled installer
+  // leaves the verified APK available without repeatedly opening system dialogs.
+  void continueAutomaticUpdate() {
+    if (!automaticUpdatePending || foreground.get()!=this || downloadingUpdate || updatePolicy==null) return;
+    if (updatePolicy.latest<=BuildConfig.VERSION_CODE || updatePolicy.latest<UpdateGate.minimum(this)) return;
+    automaticUpdatePending=false;
+    if (automaticUpdateAttempt==updatePolicy.latest) return;
+    automaticUpdateAttempt=updatePolicy.latest;
+    if (updateDialog!=null) updateDialog.dismiss();
+    if (pendingApk!=null && pendingApk.isFile()) installUpdate(); else downloadUpdate();
+  }
+
+  void receivedUpdatePolicy(UpdatePolicy policy, File cached) {
+    checkingUpdate=false;updatePolicy=policy;pendingApk=cached;
+    if (updateRequired()) render();
+    automaticUpdatePending=policy.latest>BuildConfig.VERSION_CODE;
+    continueAutomaticUpdate();
+  }
 
   void downloadUpdate() { downloadUpdate(false); }
 
@@ -2319,9 +1911,6 @@ public final class MainActivity extends Activity {
   void installUpdate(boolean retrySession) {
     if(pendingApk==null || !pendingApk.isFile())return;
     android.content.SharedPreferences installation=getSharedPreferences(UpdateInstaller.PREFS,MODE_PRIVATE);
-    if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!installation.getBoolean("notificationAsked",false)){
-      installation.edit().putBoolean("notificationAsked",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},208);return;
-    }
     if(Build.VERSION.SDK_INT>=26 && !getPackageManager().canRequestPackageInstalls()) {
       new AlertDialog.Builder(this).setTitle(tx("اجازه نصب به‌روزرسانی", "Allow app updates"))
         .setMessage(tx("اجازه نصب برای Nexora را فعال کنید؛ با بازگشت به برنامه، به‌روزرسانی ادامه پیدا می‌کند.", "Allow Nexora to install updates; the update continues when you return."))
@@ -2354,6 +1943,7 @@ public final class MainActivity extends Activity {
   void checkUpdates(boolean manual) {
     if (checkingUpdate || downloadingUpdate) return;
     checkingUpdate = true;
+    lastUpdateCheck=SystemClock.elapsedRealtime();
     io.execute(
         () -> {
           try {
@@ -2362,13 +1952,18 @@ public final class MainActivity extends Activity {
             File cached = ApkUpdate.cached(this,policy);
             ui(
                 () -> {
-                  checkingUpdate = false; updatePolicy = policy; pendingApk = cached;
-                  if (updateRequired()) render();
-                  else if (policy.latest > BuildConfig.VERSION_CODE) showUpdate();
-                  else if (manual) toast(tx("نسخه جدیدتری موجود نیست", "You're up to date"));
+                  receivedUpdatePolicy(policy,cached);
+                  if (manual && policy.latest <= BuildConfig.VERSION_CODE) toast(tx("نسخه جدیدتری موجود نیست", "You're up to date"));
                 });
           } catch (Exception e) {
-            ui(() -> checkingUpdate = false);
+            // A known mandatory update remains downloadable when only the policy
+            // endpoint is unavailable. Never discard its cached policy or APK.
+            UpdatePolicy previous=updatePolicy;
+            File cached=previous==null?null:ApkUpdate.cached(this,previous);
+            ui(() -> {
+              checkingUpdate=false;
+              if(previous!=null && previous.latest>BuildConfig.VERSION_CODE) receivedUpdatePolicy(previous,cached);
+            });
             if (manual)
               ui(
                   () ->
@@ -2504,23 +2099,6 @@ public final class MainActivity extends Activity {
     list.addView(languages);
   }
 
-  void layoutCards(LinearLayout list) {
-    String[] keys={"compact","detail","grid","readable"};
-    String[] labels={tx("فهرست فشرده","Compact list"),tx("فهرست با جزئیات","Detailed list"),tx("کارت‌های دوتایی","Two columns"),tx("کارت خوانا","Readable cards")};
-    for(int i=0;i<keys.length;i+=2) {
-      LinearLayout line=row();
-      for(int j=i;j<i+2;j++) {
-        String key=keys[j]; LinearLayout card=settingsCard();
-        card.addView(new PreviewView(this, Palette.index(store.prefs.getString("theme","original")),key),new LinearLayout.LayoutParams(-1,dp(78)));
-        TextView label=text(labels[j],14,INK,true); label.setGravity(Gravity.CENTER); card.addView(label);
-        if(key.equals(store.prefs.getString("serverLayout","detail"))) {GradientDrawable border=shape(palette.tint(.14f),20);border.setStroke(dp(2),GOLD);card.setBackground(border);label.setText("✓ "+labels[j]);}
-        card.setOnClickListener(v->{store.prefs.edit().putString("serverLayout",key).apply();render();});
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));line.addView(card,lp);
-      }
-      list.addView(line);
-    }
-  }
-
   void apps() {
     toast(tx("در حال خواندن برنامه‌ها…", "Loading apps…"));
     io.execute(() -> {
@@ -2530,7 +2108,8 @@ public final class MainActivity extends Activity {
         if(!r.activityInfo.packageName.equals(getPackageName())) unique.put(r.activityInfo.packageName,r);
       java.util.List<ResolveInfo> found=new ArrayList<>(unique.values());
       found.sort(Comparator.comparing(r->r.loadLabel(pm).toString().toLowerCase(Locale.ROOT)));
-      Set<String> selected=new HashSet<>(store.prefs.getStringSet("excludedApps",Collections.emptySet()));
+      boolean include=store.prefs.getBoolean("appsOnlySelected",false);String appsKey=include?"includedApps":"excludedApps";
+      Set<String> selected=new HashSet<>(store.prefs.getStringSet(appsKey,Collections.emptySet()));
       ui(() -> {
         LinearLayout content=column();content.setPadding(dp(16),dp(8),dp(16),0);
         EditText search=input(tx("جستجوی برنامه…", "Search apps…"),"",false);content.addView(search);
@@ -2538,7 +2117,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this); LinearLayout items=column();scroll.addView(items);content.addView(scroll,new LinearLayout.LayoutParams(-1,dp(360)));
         Runnable fill=()->{
           items.removeAllViews();String query=search.getText().toString().toLowerCase(Locale.ROOT);
-          count.setText(selected.size()+tx(" برنامه خارج از VPN", " apps outside VPN"));
+          count.setText(selected.size()+(include?tx(" برنامه داخل VPN"," apps using VPN"):tx(" برنامه خارج از VPN", " apps outside VPN")));
           for(ResolveInfo r:found) {
             String pkg=r.activityInfo.packageName, label=r.loadLabel(pm).toString();
             if(!(label+" "+pkg).toLowerCase(Locale.ROOT).contains(query))continue;
@@ -2546,11 +2125,12 @@ public final class MainActivity extends Activity {
             ImageView icon=new ImageView(this);icon.setImageDrawable(r.loadIcon(pm));tile.addView(icon,new LinearLayout.LayoutParams(dp(46),dp(46)));
             LinearLayout title=column();title.setPadding(dp(12),0,dp(8),0);title.addView(text(label,15,INK,true));TextView packageText=text(pkg,12,MUTED,false);packageText.setMaxLines(1);packageText.setEllipsize(android.text.TextUtils.TruncateAt.END);title.addView(packageText);weighted(tile,title);
             CheckBox check=new CheckBox(this);check.setButtonTintList(android.content.res.ColorStateList.valueOf(GOLD));check.setChecked(selected.contains(pkg));check.setContentDescription(label);tile.addView(check);
-            check.setOnCheckedChangeListener((button,on)->{if(on)selected.add(pkg);else selected.remove(pkg);count.setText(selected.size()+tx(" برنامه خارج از VPN", " apps outside VPN"));});tile.setOnClickListener(v->check.setChecked(!check.isChecked()));items.addView(tile);gap(items,8);
+            check.setOnCheckedChangeListener((button,on)->{if(on)selected.add(pkg);else selected.remove(pkg);count.setText(selected.size()+(include?tx(" برنامه داخل VPN"," apps using VPN"):tx(" برنامه خارج از VPN", " apps outside VPN")));});tile.setOnClickListener(v->check.setChecked(!check.isChecked()));items.addView(tile);gap(items,8);
           }
         };
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence t,int a,int c,int d){}public void onTextChanged(CharSequence t,int a,int b,int c){fill.run();}public void afterTextChanged(android.text.Editable t){}});
-        fill.run();AlertDialog dialog=new AlertDialog.Builder(this).setTitle(tx("برنامه‌های خارج از VPN", "Apps outside VPN")).setView(content).setPositiveButton(tx("ذخیره","Save"),(d,w)->{store.prefs.edit().putStringSet("excludedApps",selected).apply();render();}).setNegativeButton(tx("لغو","Cancel"),null).show();
+        fill.run();AlertDialog dialog=new AlertDialog.Builder(this).setTitle(include?tx("برنامه‌های داخل VPN","Apps using VPN"):tx("برنامه‌های خارج از VPN", "Apps outside VPN")).setView(content).setPositiveButton(tx("ذخیره","Save"),null).setNegativeButton(tx("لغو","Cancel"),null).create();
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{if(include&&selected.isEmpty()){toast(tx("حداقل یک برنامه انتخاب کنید","Select at least one app"));return;}store.prefs.edit().putStringSet(appsKey,selected).apply();dialog.dismiss();render();toast(tx("ذخیره شد؛ دوباره به VPN وصل شوید","Saved; reconnect the VPN"));}));dialog.show();
         if(dialog.getWindow()!=null)dialog.getWindow().setBackgroundDrawable(shape(BG,24));
       });
     });

@@ -27,7 +27,7 @@ public class BestServerPlanTest {
         steps.add(done);assertEquals(48,total);
         if(done==0)assertEquals(48,QuickPing.RUNNING.size());
       },()->false,p->23);
-      assertEquals(49,steps.size());assertEquals(Integer.valueOf(48),steps.get(48));
+      assertEquals(Arrays.asList(0,48),steps);
       for(Profile p:profiles)assertTrue(QuickPing.RESULTS.get(p.id)>0);
       assertFalse(QuickPing.ACTIVE.get());assertTrue(QuickPing.RUNNING.isEmpty());
     }

@@ -3,5 +3,6 @@ package ir.nexora.android.core;
 public final class NativeEnvironment {
   public static boolean singBox;
   public static boolean probe;
+  public static int probeSlot;
   private NativeEnvironment() {}
 }

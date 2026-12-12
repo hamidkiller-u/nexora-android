@@ -36,7 +36,7 @@ public final class Regression204Runner extends Instrumentation {
     runOnMainSync(activity::selectServerGroup);shot("204-lists");sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
     runOnMainSync(()->activity.pageForTest("settings"));shot("204-settings");
     runOnMainSync(()->activity.openSettings("connection"));check(find(activity.getWindow().getDecorView(),"حالت اتصال")!=null,"connection mode selector visible");shot("204-connection");
-    runOnMainSync(activity::connectionMode);shot("204-modes");sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+    // Build 214 supports TUN only; the mode picker was removed.
     runOnMainSync(()->activity.openSettings("ports"));runOnMainSync(activity::onBackPressed);check(find(activity.getWindow().getDecorView(),"حالت اتصال")!=null,"Back from ports returns to connection settings");
     runOnMainSync(()->activity.pageForTest("home"));runOnMainSync(activity::onBackPressed);waitForIdleSync();
     check(node(getUiAutomation().getRootInActiveWindow(),"خروج از Nexora؟")!=null,"home Back asks before exit");shot("204-exit");sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
