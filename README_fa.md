@@ -1,88 +1,52 @@
-<div dir="rtl">
+<div dir="rtl" align="center">
 
 # نکسورا برای اندروید
 
-کانفیگ‌ها، اشتراک‌ها و اتصال‌هایت در یک برنامه؛ با رابط فارسی و انگلیسی، تم‌های دلخواه و موتورهای داخلی. **نسخهٔ ۲٫۵٫۳ — بیلد ۲۱۳** برای اندروید ۷ و بالاتر، ARM64 و ARMv7.
+**کانفیگ‌های شما، اتصال شما**
 
-[دانلود از سایت](https://hamidgogoli.ir/#android-download) · [دانلود APK از گیت‌هاب](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.3-build213/Nexora-Android-2.5.3.apk) · [تماشای قابلیت‌های واقعی](https://hamidgogoli.ir/#teaser) · [English](#english)
+**فارسی** · [English](README.md)
 
-![صفحه‌های واقعی نکسورا با داده‌های نمایشی](docs/assets/android-interface-build213.jpg)
-
-## قابلیت‌ها
-
-- **ورود کانفیگ و اشتراک:** لینک، کلیپ‌بورد، QR و فایل؛ سند WireGuard و OpenVPN، لینک چندپروتکلی و فرمت‌های پشتیبانی‌شدهٔ Xray و sing-box. پیش‌نمایش و تأیید قبل از افزودن، همراه با حفظ اطلاعات قبلی.
-- **مدیریت سرورها:** گروه‌بندی، جستجو، علاقه‌مندی‌ها، پرچم کشور و ترجمهٔ قابل‌خاموش‌کردن نام‌ها. انتخاب سرور، اتصال جاری را قطع نمی‌کند.
-- **پینگ و انتخاب سرور:** تست تکی یا گروهی از مسیر کانفیگ و تلاش برای اتصال به سرورهای پاسخ‌گو بر اساس نتیجه؛ کیفیت به شبکه و سرور وابسته است.
-- **ویرایش کامل کانفیگ:** آدرس، پورت، شناسه، رمز و تنظیمات اتصال. ویرایش اتصال را قطع نمی‌کند؛ تغییرات در اتصال بعدی اعمال می‌شوند.
-- **اتصال و موتورهای داخلی:** WireGuard، OpenVPN، SSH، TUIC و AnyTLS از موتور داخلی sing-box؛ VLESS، VMess، Shadowsocks، Trojan، Reality و Hysteria2 از Xray؛ موتور DNSTT نیز همراه برنامه است. نصب کلاینت جداگانه لازم نیست؛ تنظیمات و سرور سازگار لازم است.
-- **انتخاب برنامه‌ها و DNS:** خارج‌کردن برنامه‌های انتخابی از VPN، DNS دلخواه، دامنه‌های مستقیم و تنظیمات مسیریابی. حالت فقط پروکسی برای استفاده از پورت‌های محلی نیز وجود دارد.
-- **QR Sync:** انتقال انتخابی کانفیگ، گروه یا لینک اصلی اشتراک با QR، لینک و فایل میان نسخه‌های سازگار؛ بدون نیاز به شبکهٔ مشترک.
-- **اطلاعات اشتراک:** نمایش مصرف، حجم کل و انقضا در صورت ارسال ارائه‌دهنده؛ حفظ داده‌های ذخیره‌شده هنگام خطای دریافت.
-- **ویجت و اعلان اتصال:** اتصال و قطع از صفحهٔ اصلی گوشی یا اعلان، آمار ترافیک و وضعیت اتصال.
-- **ظاهر و زبان:** ۱۱ تم، حالت روشن، تیره و سیستم، تنظیم رنگ و چیدمان سرورها، فارسی و انگلیسی.
-- **آپدیت داخل برنامه:** تأیید SHA-256، امضای بسته و بسته‌های تغییرات برای نسخه‌های سازگار؛ در صورت ناسازگاری، فایل کامل دریافت می‌شود. نصب همچنان به تأیید اندروید نیاز دارد.
-
-## دانلود و شروع
-
-| گوشی | فایل |
-|---|---|
-| Android 7+، ARM64 یا ARMv7 | [APK کامل ۲٫۵٫۳](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.3-build213/Nexora-Android-2.5.3.apk) |
-
-۱. APK را نصب کن. ۲. کانفیگ یا ساب معتبر خودت را وارد کن. ۳. سرور را انتخاب کن، اتصال را بزن و مجوز VPN اندروید را تأیید کن.
-
-نکسورا کلاینت است؛ کیفیت یا دسترسی سرورهای ارائه‌دهنده را تضمین نمی‌کند. برای نصب دستی فقط APK لازم است. ARM64 و ARMv7 هر دو در همین فایل هستند.
-
-## تغییرات این نسخه
-
-ورود درست پروکسی HTTPS، جداسازی لینک‌های فایل چندپروتکلی، نام جایگزین SSH و WireGuard، ورود سند WireGuard با حروف کوچک و JSON دارای endpoints، DNS روی TCP برای پروتکل‌های فقط TCP، اصلاح قطع‌و‌وصل سرویس و ویجت، اطلاعات اشتراک، ترجمهٔ کشورها و پیام‌های خطا، و هماهنگی دیالوگ‌ها با تم.
-
-[تغییرات کامل](CHANGELOG.md) · [وضعیت پروتکل‌ها](docs/PROTOCOLS.md) · [گزارش بررسی](docs/revision213-fa.md) · [گزارش مشکل](https://github.com/hamidkiller-u/nexora-android/issues/new)
-
-## حدود تست
-
-۱۰۵ تست واحد، ۲۲۶ بررسی رابط، ۵۷ بررسی ساب و فایل و ۱۱۶ بررسی TUN روی شبیه‌ساز موفق‌اند. کانفیگ تولیدشده برای VLESS، VMess، Shadowsocks، Trojan، Reality و Hysteria2 در Xray ویندوز داده عبور داده است؛ اجرای موتور Xray داخل اندروید روی ARM و روی گوشی واقعی هنوز تأیید نشده. SOCKS4 فقط در ورود بررسی شده است. این وضعیت به معنی تأیید همهٔ کانفیگ‌ها و ترنسپورت‌ها نیست.
-
-## تیزر قابلیت‌ها
-
-[![نمای واقعی نکسورا، داده‌های نمایشی](docs/assets/android-teaser-poster.jpg)](https://hamidgogoli.ir/#teaser)
-
-تیزر از تصویرهای واقعی رابط اندروید با کانفیگ‌های نمایشی ساخته شده؛ اتصال، سرعت یا پینگ ساختگی در آن نمایش داده نمی‌شود.
+[**دانلود APK · نسخهٔ ۲٫۵٫۶**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.6-build216/Nexora-Android-2.5.6-build216.apk) · [همهٔ نسخه‌ها](https://github.com/hamidkiller-u/nexora-android/releases) · [وب‌سایت](https://hamidgogoli.ir)
 
 </div>
 
----
+<div dir="rtl">
 
-<a id="english"></a>
-<div dir="ltr">
+## دانلود
 
-# Nexora for Android
+| سیستم‌عامل | معماری پردازنده | دریافت |
+| --- | --- | --- |
+| اندروید ۷ و بالاتر | ARM64 / ARMv8 و ARMv7 | [**APK مشترک — نسخهٔ ۲٫۵٫۶، بیلد ۲۱۶**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.6-build216/Nexora-Android-2.5.6-build216.apk) |
 
-Manage configurations, subscriptions and connections with **2.5.3 / build213**, for Android 7+, ARM64 and ARMv7. Persian and English interfaces, built-in engines and eleven themes.
+هر دو معماری `arm64-v8a` و `armeabi-v7a` داخل همین فایل قرار دارند؛ نیازی به ساخت برنامه از سورس یا انتخاب معماری نیست. این بسته مخصوص اندروید است و روی iOS، ویندوز، مک، لینوکس یا دستگاه اندرویدی با پردازندهٔ صرفاً x86 نصب نمی‌شود.
 
-[Download APK](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.3-build213/Nexora-Android-2.5.3.apk) · [Website](https://hamidgogoli.ir/?lang=en#android-download) · [Watch real features](https://hamidgogoli.ir/?lang=en#teaser)
+## قابلیت‌ها
 
-## Features
+- ورود کانفیگ و اشتراک با لینک، QR، کلیپ‌بورد و فایل.
+- مدیریت گروه‌ها، علاقه‌مندی‌ها، جستجو و تست پینگ تکی یا گروهی.
+- موتورهای داخلی VPN، انتخاب مسیر برنامه‌ها، DNS دلخواه و حالت پروکسی محلی.
+- انتقال کانفیگ‌ها و لینک اشتراک با QR Sync.
+- رابط فارسی و انگلیسی، ۱۱ تم، ویجت و آمار ترافیک.
+- به‌روزرسانی امضاشده با تأیید فایل دریافتی و تأیید نصب توسط اندروید.
 
-- Import links, subscriptions, clipboard text, QR and files, including WireGuard/OpenVPN documents and supported Xray/sing-box formats. Preview and confirm imports; retain existing profiles.
-- Organise groups, search, favourites and country labels. Selecting a saved server does not interrupt the current connection.
-- Run individual or batch latency checks through the profile; try reachable servers according to results.
-- Edit credentials, address, port and transport settings while connected. Changes apply on the next connection.
-- Built-in sing-box for WireGuard, OpenVPN, SSH, TUIC and AnyTLS; Xray for VLESS, VMess, Shadowsocks, Trojan, Reality and Hysteria2; bundled DNSTT. Compatible server configuration is required.
-- Exclude selected apps from VPN, configure DNS and direct routes, or use local ports in proxy-only mode.
-- Transfer selected profiles, groups or original subscription URLs with QR Sync, links and files between compatible clients, across different networks.
-- Show provider quota and expiry when available. Failed refreshes retain saved data.
-- Connect/disconnect using the widget or notification; view traffic counters and connection status.
-- Eleven themes, light/dark/system appearance, colour and layout choices, Persian and English.
-- In-app updates verify hashes and signing certificates; compatible builds can use exact changes packages. Android installation confirmation may be required.
+## نصب و شروع
 
-## Release changes and validation
+۱. فایل APK بالا را دانلود کنید و در گوشی باز کنید.
 
-HTTPS proxy classification, mixed file splitting, SSH/WireGuard fallback names, lower-case WireGuard documents, endpoint-only sing-box JSON, TCP DNS for TCP-only protocols, reconnect lifecycle, subscription metadata, translated country names and theme-aware dialogs have been improved.
+۲. اگر اندروید درخواست کرد، اجازهٔ نصب از مرورگر یا مدیر فایل را فعال کنید.
 
-105 unit tests, 226 UI checks, 57 file/subscription checks and 116 Android TUN checks passed. App-generated VLESS, VMess, Shadowsocks, Trojan, Reality and Hysteria2 configurations transferred real data through Windows Xray. **Android ARM Xray and a physical phone remain unverified.** SOCKS4 has import coverage only. Local controlled-server results do not cover every provider or transport.
+۳. کانفیگ یا اشتراک معتبر خودتان را وارد کنید و مجوز اتصال VPN را تأیید کنید.
 
-The teaser uses actual Android interface captures with labelled demo configurations. It shows no fabricated connection, latency or speed results.
+ممکن است اندروید درخواست اسکن برنامه کند. نصب و اتصال به سیاست امنیتی دستگاه، سازگاری اندروید و تنظیمات سرور وابسته است. همهٔ گوشی‌های ARM و تمام نسخه‌های سفارشی اندروید آزمایش نشده‌اند.
 
-[Protocol status](docs/PROTOCOLS.md) · [Changelog](CHANGELOG.md) · [Source](https://github.com/hamidkiller-u/nexora-android/archive/refs/tags/v2.5.3-build213.zip)
+## تغییرات نسخهٔ ۲٫۵٫۶
+
+بهبود اتصال دستی در شبکهٔ ضعیف، تست پینگ گروهی، مسیر برنامه‌های منتخب و QR؛ ارتقای SDK اندروید و بهبود دریافت خودکار آپدیت. نام بسته و گواهی امضای برنامه برای ارتقا از نسخه‌های قبلی ثابت مانده‌اند.
+
+## سورس و پشتیبانی
+
+این مخزن سورس برنامه را نگه می‌دارد. [سورس این نسخه](https://github.com/hamidkiller-u/nexora-android/tree/v2.5.6-build216) را ببینید یا از گزینه‌های **Source code** زیر هر انتشار استفاده کنید. [گزارش مشکل](https://github.com/hamidkiller-u/nexora-android/issues)
+
+مجوز: [GPL-3.0](LICENSE). دانلودهای انتشار فقط شامل APK نصب و سورس هستند؛ پوستر، تیزر و خروجی توسعه در آن‌ها قرار ندارد.
 
 </div>

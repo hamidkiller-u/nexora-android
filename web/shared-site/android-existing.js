@@ -112,6 +112,8 @@ __name(download, "download");
 var worker_default = {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (/^\/downloads\/Nexora-delta-\d+-216\.nxd$/.test(path)) { const target=new URL(request.url); target.host='nexora-android-updates.kingcjhemidrezarivaz1396477.workers.dev'; target.protocol='https:'; return fetch(new Request(target,request)); }
+
     if ((request.method === "GET" || request.method === "HEAD") && (path === "/downloads/Nexora-Android-2.5.6.apk" || /^\/downloads\/Nexora-delta-\d+-216\.nxd$/.test(path))) {
       const name = path.endsWith('.apk') ? 'Nexora-Android-2.5.6-build216.apk' : path.split('/').pop();
       return Response.redirect('https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.6-build216/'+name,307);
