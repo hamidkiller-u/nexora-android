@@ -20,7 +20,13 @@ export async function androidRelease(request,env){
  headers.set('Content-Length',String(end-start+1));if(request.method==='HEAD')return new Response(null,{status,headers});
  let offset=0;const selected=[];
  for(const part of item.parts){const last=offset+part.size-1;if(end>=offset&&start<=last)selected.push({key:part.key,start:Math.max(0,start-offset),end:Math.min(part.size-1,end-offset)});offset+=part.size;}
- let index=0;
- const body=new ReadableStream({async pull(controller){try{if(index>=selected.length){controller.close();return;}const part=selected[index++];const data=await env.WINDOWS_MEDIA.get(part.key,{type:'arrayBuffer'});if(!data)throw new Error('Release part unavailable');controller.enqueue(new Uint8Array(data.slice(part.start,part.end+1)));}catch(error){controller.error(error);}}});
+ // Return bounded responses as buffers so the edge supplies an exact body length.
+ if(end-start+1<=20*1024*1024){
+  const output=new Uint8Array(end-start+1);let at=0;
+  for(const part of selected){const data=await env.WINDOWS_MEDIA.get(part.key,{type:'arrayBuffer'});if(!data)return new Response('Release part unavailable',{status:503});const slice=new Uint8Array(data,part.start,part.end-part.start+1);output.set(slice,at);at+=slice.length;}
+  return new Response(output,{status,headers});
+ }
+ let index=0,chunk=null,position=0;
+ const body=new ReadableStream({async pull(controller){try{if(!chunk){if(index>=selected.length){controller.close();return;}const part=selected[index++];const data=await env.WINDOWS_MEDIA.get(part.key,{type:'arrayBuffer'});if(!data)throw new Error('Release part unavailable');chunk=new Uint8Array(data,part.start,part.end-part.start+1);position=0;}const finish=Math.min(chunk.length,position+65536);controller.enqueue(chunk.slice(position,finish));position=finish;if(position===chunk.length)chunk=null;}catch(error){controller.error(error);}}});
  return new Response(body,{status,headers});
 }
