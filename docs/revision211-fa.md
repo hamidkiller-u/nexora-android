@@ -1,8 +1,8 @@
 # نکسورا اندروید ۲٫۵٫۲ — بیلد ۲۱۱
 
-سورس ادامهٔ پروژه: `D:\nexora android\source`.
+سورس ادامهٔ پروژه: `D:\Projects\01-Nexora-Android\Project\source`.
 آخرین نسخهٔ انتشار پیش از این کار: `Nexora-Android-2.5.1-build210.apk`.
-APK جدید محلی: `D:\nexora android\current-build\Nexora-Android-2.5.2-build211.apk`.
+APK جدید محلی: `D:\Projects\01-Nexora-Android\Project\current-build\Nexora-Android-2.5.2-build211.apk`.
 تاریخ تکمیل بیلد: ۲۰۲۶-۱۲-۱۰.
 
 ## تغییرات

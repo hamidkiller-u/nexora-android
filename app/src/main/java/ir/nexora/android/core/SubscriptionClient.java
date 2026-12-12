@@ -52,13 +52,19 @@ public final class SubscriptionClient {
         }
       }
       Result r = new Result();
-      r.profiles = LinkParser.parseList(new String(output.toByteArray(), StandardCharsets.UTF_8));
+      String body=new String(output.toByteArray(),StandardCharsets.UTF_8);
+      r.profiles = LinkParser.parseList(body);
+      String providerTitle=SubscriptionNames.resolve(c,body,r.profiles);
+
       r.group =
           new JSONObject()
               .put("id", id == null ? UUID.randomUUID().toString() : id)
               .put("url", address)
-              .put("name", SubscriptionMetadata.title(name,c.getHeaderField("profile-title"),address))
-              .put("updated", System.currentTimeMillis());
+              .put("name", SubscriptionMetadata.title("",providerTitle,address))
+              .put("providerName", SubscriptionMetadata.title("",providerTitle,address))
+              .put("alias",name==null?"":name.trim())
+              .put("nameVersion",221)
+              .put("updated", System.currentTimeMillis()).put("customName",name!=null&&!name.trim().isEmpty());
       String info = c.getHeaderField("subscription-userinfo");
       SubscriptionMetadata.apply(r.group,info);
       return r;

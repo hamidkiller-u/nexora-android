@@ -1,8 +1,8 @@
 # نکسورا اندروید ۲٫۵٫۳ — بیلد ۲۱۳
 
 تاریخ: ۲۰ آذر ۱۴۰۵ (۲۰۲۶-۱۲-۱۱)
-سورس: `D:\nexora android\source`
-APK جدید: `D:\nexora android\current-build\Nexora-Android-2.5.3-build213.apk`
+سورس: `D:\Projects\01-Nexora-Android\Project\source`
+APK جدید: `D:\Projects\01-Nexora-Android\Project\current-build\Nexora-Android-2.5.3-build213.apk`
 
 ## اصلاحات واردشده در این APK
 
@@ -53,4 +53,4 @@ APK جدید: `D:\nexora android\current-build\Nexora-Android-2.5.3-build213.apk
 
 SHA-256 APK: `c19dbe7de0bbc0e87f41df19529b8e371feb2e309ad901d5db46657a33916119`
 
-شاهدهای این نوبت در `D:\nexora android\work\audit212\delivery-*.log` نگه داشته شده‌اند.
+شاهدهای این نوبت در `D:\Projects\01-Nexora-Android\Project\work\audit212\delivery-*.log` نگه داشته شده‌اند.

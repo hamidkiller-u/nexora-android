@@ -54,42 +54,7 @@ public final class Store {
   }
 
   private void repairManualGroups() throws Exception {
-    List<Profile> orphan=new ArrayList<>(), fragments=new ArrayList<>();
-    Set<String> singletons=new HashSet<>();
-    Map<String,Integer> sizes=new HashMap<>();
-    for(Profile p:profiles)sizes.put(p.group,sizes.getOrDefault(p.group,0)+1);
-    for(JSONObject group:groups)
-      if(group.optString("id").startsWith("import-") && group.optString("url").isEmpty()
-          && sizes.getOrDefault(group.optString("id"),0)==1)singletons.add(group.optString("id"));
-    for(Profile p:profiles) {
-      if(p.group.equals("manual"))orphan.add(p);
-      if(singletons.contains(p.group))fragments.add(p);
-    }
-    if(orphan.size()<2 && fragments.size()<2)return;
-    String selected=prefs.getString("selected","");Profile active=null;
-    for(Profile p:profiles)if(p.id.equals(selected)||Profile.hash(p.raw).equals(selected))active=p;
-    if(orphan.size()>1) {
-      String id=ImportBatch.id(orphan);
-      if(groups.stream().noneMatch(g->id.equals(g.optString("id"))))
-        groups.add(new JSONObject().put("id",id).put("kind","configs").put("name","کانفیگ‌های ذخیره‌شده"));
-      for(Profile p:orphan)p.assignGroup(id);
-    }
-    if(fragments.size()>1) {
-      String id=ImportBatch.id(fragments);
-      groups.removeIf(g->singletons.contains(g.optString("id")));
-      if(groups.stream().noneMatch(g->id.equals(g.optString("id"))))
-        groups.add(new JSONObject().put("id",id).put("kind","configs").put("name","کانفیگ‌های واردشده"));
-      for(Profile p:fragments)p.assignGroup(id);
-    }
-    Map<String,Profile> unique=new LinkedHashMap<>();
-    for(Profile p:profiles) {
-      Profile duplicate=unique.get(p.id);
-      if(duplicate==null)unique.put(p.id,p);
-      else {duplicate.favorite|=p.favorite;if(p.pingAt>duplicate.pingAt){duplicate.latency=p.latency;duplicate.pingAt=p.pingAt;duplicate.pingStatus=p.pingStatus;}}
-    }
-    profiles.clear();profiles.addAll(unique.values());
-    // Persist before selecting the new identity, so a failed write keeps the old selection valid.
-    save(); if(active!=null)select(active);
+    // Preserve individual profiles and existing import groups; opening the app must not merge them.
   }
 
   public synchronized List<Profile> snapshot() {
@@ -104,6 +69,13 @@ public final class Store {
 
   public synchronized void select(Profile p) {
     prefs.edit().putString("selected", p.id).apply();
+  }
+
+  /** An asynchronous connection may select its candidate only if the user has not moved on. */
+  public synchronized boolean selectIfCurrent(String expectedId,Profile candidate) {
+    if(!prefs.getString("selected", "").equals(expectedId))return false;
+    for(Profile p:profiles)if(p.id.equals(candidate.id)){select(p);return true;}
+    return false;
   }
 
   public synchronized void add(List<Profile> added) throws Exception {
@@ -173,13 +145,18 @@ public final class Store {
     JSONObject current=null;
     for(JSONObject value:groups)if(id.equals(value.optString("id")))current=value;
     if(current==null||!expectedUrl.equals(current.optString("url")))return false;
-    group.put("name",current.optString("name"));
+    boolean custom=SubscriptionMetadata.customName(current);
+    if(SubscriptionMetadata.providerName(group).equals("اشتراک من")&&!SubscriptionMetadata.providerName(current).equals("اشتراک من"))
+      group.put("providerName",SubscriptionMetadata.providerName(current)).put("name",SubscriptionMetadata.providerName(current));
+    group.put("alias",SubscriptionMetadata.alias(current));
+    group.put("pinned",current.optBoolean("pinned"));
+    group.put("customName",custom);
     replaceGroup(group,incoming);return true;
   }
 
   public synchronized JSONObject editGroup(String id,String name,String url) throws Exception {
     String label=name.trim(),address=url.trim();
-    if(label.isEmpty())throw new IllegalArgumentException("EMPTY_NAME");
+
     int index=-1;for(int i=0;i<groups.size();i++)if(id.equals(groups.get(i).optString("id")))index=i;
     if(index<0)throw new IllegalStateException("GROUP_REMOVED");
     JSONObject original=groups.get(index);
@@ -187,7 +164,9 @@ public final class Store {
       TransferCodec.subscription(address);
       for(JSONObject other:groups)if(!id.equals(other.optString("id"))&&address.equals(other.optString("url")))throw new IllegalArgumentException("DUPLICATE_URL");
     }else if(!address.isEmpty())throw new IllegalArgumentException("MANUAL_GROUP");
-    JSONObject edited=new JSONObject(original.toString()).put("name",label).put("url",address);
+    JSONObject edited=new JSONObject(original.toString()).put("url",address);
+    if(!address.isEmpty())edited.put("providerName",SubscriptionMetadata.providerName(original)).put("alias",label).put("customName",!label.isEmpty());
+    else {if(label.isEmpty())throw new IllegalArgumentException("EMPTY_NAME");edited.put("name",label);}
     if(!address.equals(original.optString("url"))) {
       for(String key:new String[]{"updated","used","total","expire","upload","download","subscription-userinfo"})edited.remove(key);
       edited.put("updated",0);
@@ -195,6 +174,13 @@ public final class Store {
     groups.set(index,edited);
     try{save();}catch(Exception failure){groups.set(index,original);throw failure;}
     return edited;
+  }
+
+  public synchronized void togglePinned(String id) throws Exception {
+    for(int i=0;i<groups.size();i++)if(id.equals(groups.get(i).optString("id"))){
+      JSONObject original=groups.get(i),edited=new JSONObject(original.toString()).put("pinned",!original.optBoolean("pinned"));groups.set(i,edited);
+      try{save();}catch(Exception failure){groups.set(i,original);throw failure;}return;
+    }
   }
 
   public synchronized void replaceProfile(Profile original,Profile next) throws Exception {

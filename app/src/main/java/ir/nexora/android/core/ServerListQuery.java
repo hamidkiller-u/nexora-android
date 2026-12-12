@@ -7,7 +7,7 @@ public final class ServerListQuery {
     String search=DisplayText.clean(query).toLowerCase(Locale.ROOT);List<Profile> result=new ArrayList<>();
     for(Profile p:snapshot) {
       if(!group.equals("all")&&!group.equals(p.group)||favorites&&!p.favorite)continue;
-      if(!search.isEmpty()&&!(p.name+" "+p.protocol+" "+CountryNames.label(p.name,translate,english)).toLowerCase(Locale.ROOT).contains(search))continue;
+      if(!search.isEmpty()&&!(p.name+" "+p.protocol+" "+CountryNames.profileLabel(p,translate,english)).toLowerCase(Locale.ROOT).contains(search))continue;
       result.add(p);
     }
     sortByPing(result);
@@ -15,7 +15,9 @@ public final class ServerListQuery {
   }
   public static void sortByPing(List<Profile> profiles) {
     // Stable ties retain subscription order; only verified HTTPS responses rank as successes.
-    profiles.sort(Comparator.comparingInt((Profile p)->p.pingStatus>0&&p.pingVerified?0:p.pingStatus==0?1:2)
-        .thenComparingInt(p->p.pingStatus>0&&p.pingVerified?p.pingStatus:Integer.MAX_VALUE));
+    // Measurements publish concurrently; freeze sort keys so the comparator stays consistent.
+    Map<Profile,int[]> scores=new IdentityHashMap<>();
+    for(Profile p:profiles){int ping=p.pingStatus;boolean verified=p.pingVerified;scores.put(p,new int[]{ping>0&&verified?0:ping==0?1:2,ping>0&&verified?ping:Integer.MAX_VALUE});}
+    profiles.sort(Comparator.comparingInt((Profile p)->scores.get(p)[0]).thenComparingInt(p->scores.get(p)[1]));
   }
 }

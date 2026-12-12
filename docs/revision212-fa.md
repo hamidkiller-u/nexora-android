@@ -1,6 +1,6 @@
 # گزارش ادامهٔ بازبینی Nexora Android — build 212
 
-سورس: `D:\nexora android\source`
+سورس: `D:\Projects\01-Nexora-Android\Project\source`
 نسخهٔ تنظیم‌شده در Gradle: `2.5.3` / کد نسخهٔ `212`.
 
 ## اصلاحات این نوبت
@@ -35,7 +35,7 @@
 ## وضعیت تحویل
 
 APK کاندید امضاشدهٔ 2.5.3/build212 ساخته شد:
-`D:\nexora android\release212-review\Nexora-Android-2.5.3-build212-candidate.apk`
+`D:\Projects\01-Nexora-Android\Project\release212-review\Nexora-Android-2.5.3-build212-candidate.apk`
 
 امضای APK معتبر و گواهی آن با build211 یکسان است. بسته فقط arm64-v8a و armeabi-v7a دارد؛ ساخت آزمایشی شبیه‌ساز x86_64 جداست. نصب و ارتقای نهایی این APK روی گوشی ARM در این نوبت تأیید نشده است.
 

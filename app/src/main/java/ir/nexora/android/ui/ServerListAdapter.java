@@ -42,7 +42,7 @@ final class ServerListAdapter extends BaseAdapter {
     void bind(Profile p){
       profile=p;Profile current=a.selectedProfile();boolean chosen=current!=null&&current.id.equals(p.id);
       boolean connected=NexoraVpnService.phase.equals("connected")&&p.id.equals(NexoraVpnService.connectedProfileId);
-      String name=a.displayName(p),country=CountryNames.flag(p.name);flag.setText(country.isEmpty()?"◎":country);flag.setContentDescription(a.countryLabel(p));
+      String name=a.displayName(p),country=CountryNames.metadataLabel(p.name)?"":CountryNames.flag(p.name);flag.setText(country.isEmpty()?"◎":country);flag.setContentDescription(a.countryLabel(p));
       title.setText(a.translateProfileNames()?CountryNames.withoutFlags(name):name);
       selected.setText(connected?"●":chosen?"✓":"");selected.setTextColor(connected?MainActivity.GREEN:MainActivity.GOLD);
       subtitle.setText((p.favorite?"★ · ":"")+p.protocolLabel()+(connected?MainActivity.tx(" · متصل"," · Connected"):chosen?MainActivity.tx(" · انتخاب‌شده"," · Selected"):""));subtitle.setTextColor(connected?MainActivity.GREEN:MainActivity.MUTED);

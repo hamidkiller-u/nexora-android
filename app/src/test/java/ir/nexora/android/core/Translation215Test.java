@@ -48,7 +48,7 @@ public class Translation215Test {
   @Test public void everySupportedProtocolUsesTheSameTranslationWithoutMutatingConfig(){
     for(String protocol:Arrays.asList("vless","vmess","trojan","ss","hysteria2","tuic","dnstt","json","wireguard","openvpn","ssh","singbox-json","anytls","hysteria","socks","socks5","socks4","http","https")){
       String raw="original-exact-key-"+protocol;Profile p=new Profile(raw,hidden(bold("Japan"))+" NEW TLS",protocol,"example.invalid",443);
-      assertTrue(p.nativeExecutable());assertEquals("ژاپن جدید TLS",CountryNames.profileLabel(p,true,false));assertEquals(raw,p.raw);assertNotEquals("ژاپن جدید TLS",p.name);
+      assertTrue(p.nativeExecutable());assertEquals("ژاپن NEW TLS",CountryNames.profileLabel(p,true,false));assertEquals(raw,p.raw);assertNotEquals("ژاپن جدید TLS",p.name);
     }
   }
 }

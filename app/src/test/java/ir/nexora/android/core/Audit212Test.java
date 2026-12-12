@@ -25,7 +25,7 @@ public class Audit212Test {
   @Test public void unnamedImportsCleanMessengerMarksAndChooseUsefulTitles()throws Exception{
     String link="vless://11111111-1111-4111-8111-111111111111@example.org:443?security=none#";
     Profile p=LinkParser.parse("\uFEFF\u2066"+link+"\u2069\u200B");assertEquals("example.org",p.name);assertEquals(link,p.raw);
-    assertEquals("DE GERMNAY",SubscriptionMetadata.title("","base64:REUgR0VSTU5BWQ==","https://provider.example/sub"));assertEquals("provider.example",SubscriptionMetadata.title("","","https://provider.example/sub"));
+    assertEquals("DE GERMNAY",SubscriptionMetadata.title("","base64:REUgR0VSTU5BWQ==","https://provider.example/sub"));assertEquals("اشتراک من",SubscriptionMetadata.title("","","https://provider.example/sub"));
     assertEquals("My title",SubscriptionMetadata.title("My title","Other","https://provider.example/sub"));
   }
   @Test public void mixedArrayKeepsProtocolsAndIgnoresInvalidNeighbors()throws Exception{

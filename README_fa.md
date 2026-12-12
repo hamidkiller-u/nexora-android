@@ -6,7 +6,7 @@
 
 **فارسی** · [English](README.md)
 
-[**دانلود APK · نسخهٔ ۲٫۵٫۶**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.6-build216/Nexora-Android-2.5.6-build216.apk) · [همهٔ نسخه‌ها](https://github.com/hamidkiller-u/nexora-android/releases) · [وب‌سایت](https://hamidgogoli.ir)
+[**دانلود APK · نسخهٔ ۲٫۵٫۱۲**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-Android-2.5.12-build222.apk) · [همهٔ نسخه‌ها](https://github.com/hamidkiller-u/nexora-android/releases) · [وب‌سایت](https://hamidgogoli.ir)
 
 </div>
 
@@ -16,7 +16,7 @@
 
 | سیستم‌عامل | معماری پردازنده | دریافت |
 | --- | --- | --- |
-| اندروید ۷ و بالاتر | ARM64 / ARMv8 و ARMv7 | [**APK مشترک — نسخهٔ ۲٫۵٫۶، بیلد ۲۱۶**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.6-build216/Nexora-Android-2.5.6-build216.apk) |
+| اندروید ۷ و بالاتر | ARM64 / ARMv8 و ARMv7 | [**APK مشترک — نسخهٔ ۲٫۵٫۱۲، بیلد ۲۲۲**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-Android-2.5.12-build222.apk) |
 
 هر دو معماری `arm64-v8a` و `armeabi-v7a` داخل همین فایل قرار دارند؛ نیازی به ساخت برنامه از سورس یا انتخاب معماری نیست. این بسته مخصوص اندروید است و روی iOS، ویندوز، مک، لینوکس یا دستگاه اندرویدی با پردازندهٔ صرفاً x86 نصب نمی‌شود.
 
@@ -39,13 +39,13 @@
 
 ممکن است اندروید درخواست اسکن برنامه کند. نصب و اتصال به سیاست امنیتی دستگاه، سازگاری اندروید و تنظیمات سرور وابسته است. همهٔ گوشی‌های ARM و تمام نسخه‌های سفارشی اندروید آزمایش نشده‌اند.
 
-## تغییرات نسخهٔ ۲٫۵٫۶
+## تغییرات نسخهٔ ۲٫۵٫۱۲
 
-بهبود اتصال دستی در شبکهٔ ضعیف، تست پینگ گروهی، مسیر برنامه‌های منتخب و QR؛ ارتقای SDK اندروید و بهبود دریافت خودکار آپدیت. نام بسته و گواهی امضای برنامه برای ارتقا از نسخه‌های قبلی ثابت مانده‌اند.
+ترجمهٔ دقیق نام کشورها، نام واقعی اشتراک و نام دلخواه داخل پرانتز، فهرست سریع‌تر سرورها و رفع DNS از مسیر TCP داخلی. بسته‌های کم‌حجم و تأییدشده برای ارتقا از بیلدهای پیشین آماده‌اند. نام بسته و گواهی امضای برنامه برای ارتقا از نسخه‌های قبلی ثابت مانده‌اند.
 
 ## سورس و پشتیبانی
 
-این مخزن سورس برنامه را نگه می‌دارد. [سورس این نسخه](https://github.com/hamidkiller-u/nexora-android/tree/v2.5.6-build216) را ببینید یا از گزینه‌های **Source code** زیر هر انتشار استفاده کنید. [گزارش مشکل](https://github.com/hamidkiller-u/nexora-android/issues)
+این مخزن سورس برنامه را نگه می‌دارد. [سورس این نسخه](https://github.com/hamidkiller-u/nexora-android/tree/v2.5.12-build222) را ببینید یا از گزینه‌های **Source code** زیر هر انتشار استفاده کنید. [گزارش مشکل](https://github.com/hamidkiller-u/nexora-android/issues)
 
 مجوز: [GPL-3.0](LICENSE). دانلودهای انتشار فقط شامل APK نصب و سورس هستند؛ پوستر، تیزر و خروجی توسعه در آن‌ها قرار ندارد.
 

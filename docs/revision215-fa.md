@@ -1,8 +1,8 @@
 # نکسورا اندروید ۲٫۵٫۵ — بیلد ۲۱۵
 
 تاریخ: ۱۲ دسامبر ۲۰۲۶
-سورس فعال: `D:\nexora android\source`
-نسخهٔ امضاشده: `D:\nexora android\current-build\Nexora-Android-2.5.5-build215.apk`
+سورس فعال: `D:\Projects\01-Nexora-Android\Project\source`
+نسخهٔ امضاشده: `D:\Projects\01-Nexora-Android\Project\current-build\Nexora-Android-2.5.5-build215.apk`
 
 ## تغییرات
 
@@ -24,7 +24,7 @@
 - گوشی ARM واقعی متصل نبود؛ آزمون تازهٔ اتصال واقعی همهٔ پروتکل‌ها روی گوشی انجام نشده است.
 - انتشار در سایت یا گیت‌هاب انجام نشده است.
 
-شواهد و لاگ‌ها: `D:\nexora android\work\revision215`
+شواهد و لاگ‌ها: `D:\Projects\01-Nexora-Android\Project\work\revision215`
 
 SHA-256:
 `937a915d33a659b543ad71bb8dfa457611a7dec917e0d558cf7acf60aaeb003f`

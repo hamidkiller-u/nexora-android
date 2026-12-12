@@ -38,12 +38,13 @@ public final class MainActivity extends Activity {
   private boolean favoritesOnly, pendingBest;
   private android.app.Dialog activeSheet;
   private int importCountBefore = -1;
-  private int serverLoadGeneration;
-  private Future<?> serverLoad;
   private ServerListAdapter serverAdapter;
   ConfigEditorDialog configEditor;
   private String serverStatusKey="";
-  private TextView pingStatus, pingAction;
+  private TextView pingStatus, pingAction, homePing;
+  private volatile boolean stopPing;
+  private boolean pingFailed;
+  private java.util.List<Profile> pendingPing;
   private boolean ownsPing;
 
 
@@ -117,7 +118,7 @@ public final class MainActivity extends Activity {
     if (store.prefs.contains("language")) {
       handler.postDelayed(
           () -> {
-            if (store.prefs.getBoolean("autoSubscriptions", true)) refreshDueSubscriptions();
+            refreshDueSubscriptions();
 
           },
           1000);
@@ -298,6 +299,7 @@ public final class MainActivity extends Activity {
     applyPalette();
     if (updateRequired()) { renderUpdateGate(); return; }
     updateGateVisible=false;
+    homePing=null;pingAction=null;pingStatus=null;serverList=null;serverAdapter=null;
     power = null;
     stateLabel = null;
     detailLabel = null;
@@ -333,13 +335,14 @@ public final class MainActivity extends Activity {
     root.requestApplyInsets();
     if (!renderedPage.isEmpty() && !renderedPage.equals(page) && motionEnabled()) {
       body.setAlpha(0);
-      body.animate().alpha(1).setDuration(160).start();
+      body.setTranslationY(dp(14));
+      body.animate().alpha(1).translationY(0).setDuration(260).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
     renderedPage = page;
   }
 
   boolean motionEnabled() {
-    return Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled();
+    return store.prefs.getBoolean("animations",true) && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
   }
 
   void pageForTest(String name) {
@@ -359,6 +362,7 @@ public final class MainActivity extends Activity {
     item.setContentDescription(label);
     item.setOnClickListener(
         v -> {
+          if(page.equals(id))return;
           if (!id.equals("settings")) settingsCategory = "";
           page = id;
           render();
@@ -368,7 +372,9 @@ public final class MainActivity extends Activity {
 
   void header(String title, String subtitle) {
     LinearLayout top=row();top.setPadding(0,dp(12),0,dp(16));
-    LinearLayout names=column();TextView name=text(title,23,INK,true),sub=text(subtitle,12,MUTED,false);
+    boolean serverHeader=page.equals("servers");
+    LinearLayout names=column();TextView name=text(title,23,INK,true),sub=text(subtitle,serverHeader?18:12,serverHeader?INK:MUTED,serverHeader);
+    if(serverHeader)sub.setTag("selected-subscription");
     right(name);right(sub);names.addView(name);names.addView(sub);
     View add=icon("plus",tx("افزودن اتصال","Add connection"),()->importDialog(""));
     if(Language.english){weighted(top,names);top.addView(add);}else{top.addView(add);weighted(top,names);}
@@ -390,14 +396,14 @@ public final class MainActivity extends Activity {
         });
     line.addView(refresh, new LinearLayout.LayoutParams(dp(38), dp(38)));
     LinearLayout info = column();
-    String groupName = g != null ? groupDisplayName(g) : Language.t("اشتراک و کانفیگ‌ها");
-    TextView title = text(groupName, 16, INK, true);
+    String groupName = g != null ? groupDisplayName(g) : selected != null ? selected.name : Language.t("اشتراک و کانفیگ‌ها");
+    TextView title = text("⌄  " + groupName + "  ·  " + (quotaGroup != null ? "SUB" : selected != null ? connectionTag(selected) : "+"), 16, INK, true);
     right(title);
     info.addView(title);
     int count = 0;
     for (Profile p : store.snapshot()) if (g == null || p.group.equals(g.optString("id"))) count++;
     String subtitle =
-        count == 0
+        selected == null
             ? Language.t("برای شروع، اشتراک یا کانفیگ اضافه کنید")
             : count
                 + tx(" سرور • ", " servers · ")
@@ -432,7 +438,7 @@ public final class MainActivity extends Activity {
     weighted(usage, expiry);
     TextView volume =
         text(
-            SubscriptionMetadata.volume(quotaGroup,Language.english),
+            (total>0 && SubscriptionMetadata.usageKnown(quotaGroup) ? String.format(Locale.US,"%.1f%% · ",used*100.0/total) : "") + SubscriptionMetadata.volume(quotaGroup,Language.english),
             12,
             INK,
             false);
@@ -440,7 +446,7 @@ public final class MainActivity extends Activity {
     weighted(usage, volume);
     subscription.addView(usage);
     }
-    subscription.setOnClickListener(v -> groups());
+    subscription.setOnClickListener(v -> selectServerGroup());
     body.addView(subscription);
     LinearLayout center = column();
     center.setGravity(Gravity.CENTER);
@@ -481,6 +487,7 @@ public final class MainActivity extends Activity {
     name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);right(name);server.addView(name);
     gap(server,8);LinearLayout serverRow=row();
     TextView ping=actionButton(qualityText(selected),()->{if(selected==null)importDialog("");else startPing(Collections.singletonList(selected));});
+    homePing=ping;
     weighted(serverRow,ping);
     TextView protocol=text(selected==null?"＋":selected.protocolLabel(),12,GOLD,true);
     protocol.setGravity(Gravity.CENTER);protocol.setPadding(dp(16),dp(10),dp(16),dp(10));serverRow.addView(protocol);
@@ -491,6 +498,7 @@ public final class MainActivity extends Activity {
 
   void updateStatus() {
     updateBestProgress();
+    if(homePing!=null)homePing.setText(qualityText(store.selected()));
     if(page.equals("servers")&&serverAdapter!=null){
       String key=NexoraVpnService.phase+":"+NexoraVpnService.connectedProfileId;
       if(!key.equals(serverStatusKey)){serverStatusKey=key;serverAdapter.notifyDataSetChanged();}
@@ -542,7 +550,11 @@ public final class MainActivity extends Activity {
             : busy ? Language.t("لغو اتصال VPN") : Language.t("اتصال VPN"));
   }
 
+  private long lastVpnTap=-1000;
   void toggleVpn() {
+    long now=SystemClock.elapsedRealtime();
+    if(now-lastVpnTap<350||NexoraVpnService.phase.equals("stopping"))return;
+    lastVpnTap=now;
     if (running()) {
       if (store.prefs.getBoolean("confirmDisconnect", false)) {
         disconnectDialog();
@@ -617,6 +629,8 @@ public final class MainActivity extends Activity {
       store.prefs.edit().putBoolean("connectionNotificationAsked",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},213);return;
     }
     Intent intent = new Intent(this, NexoraVpnService.class);
+    Profile requested=store.selected();
+    if(requested!=null)intent.putExtra(NexoraVpnService.PROFILE_ID,requested.id);
     if (pendingBest) {
       intent.setAction(NexoraVpnService.BEST);
       pendingBest = false;
@@ -736,7 +750,9 @@ public final class MainActivity extends Activity {
                         io.execute(() -> {
                           try {
                             java.util.List<Profile> ps = parseImports(raw);
-                            int count = store.addBatch(ps, groupName);
+                            int count;
+                            if(ps.size()==1){Profile imported=ps.get(0);if(!groupName.trim().isEmpty())imported.name=groupName.trim();int before=store.snapshot().size();store.add(ps);for(Profile saved:store.snapshot())if(saved.id.equals(imported.id)){store.select(saved);break;}count=store.snapshot().size()-before;}
+                            else {count=store.addBatch(ps, groupName);String importedId=ImportBatch.id(ps);for(Profile imported:store.snapshot())if(imported.group.equals(importedId)){store.select(imported);break;}}
                             ui(() -> { dialog.dismiss(); importComplete();
                               toast(count + tx(" کانفیگ به گروه اضافه شد", " configurations added to the group")); });
                           } catch (Exception e) {
@@ -796,50 +812,30 @@ public final class MainActivity extends Activity {
       toast(tx("این گروه دستی است و آدرس ساب ندارد", "This manual group has no subscription URL"));
       return;
     }
-    fetch(g.optString("url"), g.optString("name"), g.optString("id"));
+    fetch(g.optString("url"), SubscriptionMetadata.alias(g), g.optString("id"));
   }
 
   AlertDialog groups() {
-    LinearLayout cards = column();
-    cards.setPadding(dp(18), dp(8), dp(18), dp(8));
-    ScrollView scroll = new ScrollView(this); scroll.addView(cards);
-    AlertDialog dialog = new AlertDialog.Builder(this)
-        .setTitle(tx("مدیریت لیست‌ها", "Manage lists")).setView(scroll)
-        .setNegativeButton(tx("بستن", "Close"), null).create();
-    long manual = store.snapshot().stream().filter(p -> p.group.equals("manual")).count();
-    setting(cards, tx("کانفیگ‌های دستی", "Manual profiles"), manual + tx(" سرور ذخیره‌شده", " saved servers"), () -> {
-      serverGroup="manual";page="servers";dialog.dismiss();render();
-    });
-    java.util.List<JSONObject> groups;
-    synchronized(store) { groups = new ArrayList<>(store.groups); }
-    for (JSONObject group : groups) {
-      long count = store.snapshot().stream().filter(p -> p.group.equals(group.optString("id"))).count();
-      setting(cards, groupDisplayName(group),
-          count + tx(" سرور", " servers") + (group.optString("url").isEmpty()?"": " · "+relative(group.optLong("updated"))+"\n"+SubscriptionMetadata.volume(group,Language.english)+" · "+SubscriptionMetadata.expiry(group,System.currentTimeMillis()/1000,Language.english)),
-          () -> { dialog.dismiss(); groupActions(group); });
-    }
-    if (groups.isEmpty()) {
-      TextView empty=text(tx("اشتراکی اضافه نشده؛ کانفیگ‌های دستی در کادر بالا هستند.", "No subscriptions yet. Saved manual profiles are listed above."),14,MUTED,false);
-      right(empty);cards.addView(empty);gap(cards,12);
-    }
-    setting(cards,tx("افزودن اشتراک یا کانفیگ", "Add subscription or profile"),
-        tx("لینک، کد QR یا فایل", "Link, QR code or file"), () -> {dialog.dismiss();importDialog("");});
-    dialog.show();return dialog;
+    selectServerGroup();return null;
   }
 
-  AlertDialog groupActions(JSONObject g) {
+  AlertDialog groupActions(JSONObject g) { return groupActions(g,null); }
+  AlertDialog groupActions(JSONObject g,View anchor) {
+    if(anchor==null&&activeSheet!=null)activeSheet.dismiss();
     boolean remote=!g.optString("url").isEmpty();
     java.util.List<String> options=new ArrayList<>();
     java.util.List<Runnable> actions=new ArrayList<>();
-    options.add(tx("نمایش سرورها","View servers"));actions.add(()->{serverGroup=g.optString("id");page="servers";render();});
-    options.add(remote?tx("ویرایش نام و آدرس ساب","Edit subscription name & URL"):tx("تغییر نام گروه","Rename group"));actions.add(()->editSubscription(g));
-    if(remote) {
-      options.add(tx("کپی لینک ساب","Copy subscription URL"));actions.add(()->copyText(g.optString("url")));
-      options.add(tx("به‌روزرسانی ساب","Refresh subscription"));actions.add(()->refreshGroup(g));
+    options.add(g.optBoolean("pinned")?tx("برداشتن سنجاق","Unpin"):tx("سنجاق کردن","Pin"));actions.add(()->{io.execute(()->{try{store.togglePinned(g.optString("id"));ui(()->{render();selectServerGroup();});}catch(Exception e){ui(()->toast(tx("ذخیره نشد","Could not save")));}});});
+    if(remote){options.add(tx("به‌روزرسانی","Update"));actions.add(()->refreshGroup(g));}
+    options.add(tx("اشتراک‌گذاری","Share"));actions.add(()->{Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain");String value=g.optString("url");if(value.isEmpty()){java.util.List<String> raw=new ArrayList<>();for(Profile p:store.snapshot())if(p.group.equals(g.optString("id")))raw.add(p.raw);value=String.join("\n",raw);}share.putExtra(Intent.EXTRA_TEXT,value);startActivity(Intent.createChooser(share,tx("اشتراک‌گذاری","Share")));});
+    options.add(tx("ویرایش","Edit"));actions.add(()->editSubscription(g));
+    options.add(tx("حذف","Delete"));actions.add(()->confirm(tx("این گروه و سرورهای آن حذف شوند؟","Delete this group and its servers?"),()->deleteGroup(g)));
+    if(anchor!=null){
+      PopupMenu menu=new PopupMenu(this,anchor);
+      int[] icons={android.R.drawable.ic_menu_save,android.R.drawable.ic_popup_sync,android.R.drawable.ic_menu_share,android.R.drawable.ic_menu_edit,android.R.drawable.ic_menu_delete};
+      for(int i=0;i<options.size();i++){final int choice=i;menu.getMenu().add(0,i,i,options.get(i)).setIcon(icons[Math.min(i,icons.length-1)]).setOnMenuItemClickListener(item->{if(activeSheet!=null)activeSheet.dismiss();actions.get(choice).run();return true;});}
+      if(Build.VERSION.SDK_INT>=29)menu.setForceShowIcon(true);menu.show();return null;
     }
-    options.add(tx("کپی همهٔ کانفیگ‌های گروه","Copy all group configurations"));actions.add(()->copyGroupConfigs(g));
-    options.add(remote?tx("حذف ساب و سرورهایش","Delete subscription & its servers"):tx("حذف گروه و سرورهایش","Delete group & its servers"));
-    actions.add(()->confirm(tx("این گروه و سرورهای آن حذف شوند؟","Delete this group and its servers?"),()->deleteGroup(g)));
     return new AlertDialog.Builder(this).setTitle(groupDisplayName(g))
         .setItems(options.toArray(new String[0]),(d,index)->actions.get(index).run()).setNegativeButton(tx("بستن","Close"),null).show();
   }
@@ -863,7 +859,8 @@ public final class MainActivity extends Activity {
   AlertDialog editSubscription(JSONObject group) {
     boolean remote=!group.optString("url").isEmpty();
     LinearLayout box=column();box.setPadding(dp(20),dp(8),dp(20),dp(8));
-    EditText name=input(tx("نام گروه","Group name"),group.optString("name"),false);
+    if(remote){TextView original=text(SubscriptionMetadata.providerName(group),16,INK,true);right(original);box.addView(original);}
+    EditText name=input(remote?tx("نام دلخواه (اختیاری؛ داخل پرانتز)","Alias (optional; shown in parentheses)"):tx("نام گروه","Group name"),remote?SubscriptionMetadata.alias(group):group.optString("name"),false);
     EditText address=input(tx("آدرس ساب","Subscription URL"),group.optString("url"),false);
     address.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
     address.setTextDirection(View.TEXT_DIRECTION_LTR);address.setSingleLine(false);
@@ -872,7 +869,7 @@ public final class MainActivity extends Activity {
         .setView(box).setPositiveButton(tx("ذخیره","Save"),null).setNegativeButton(tx("انصراف","Cancel"),null).create();
     dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
       String title=name.getText().toString().trim(),url=remote?address.getText().toString().trim():"";
-      if(title.isEmpty()){name.setError(tx("نام وارد کنید","Enter a name"));return;}
+      if(!remote&&title.isEmpty()){name.setError(tx("نام وارد کنید","Enter a name"));return;}
       if(remote)try{TransferCodec.subscription(url);}catch(Exception bad){address.setError(tx("آدرس معتبر HTTP یا HTTPS وارد کنید","Enter a valid HTTP or HTTPS URL"));return;}
       dialog.getButton(-1).setEnabled(false);
       io.execute(()->{try{store.editGroup(group.optString("id"),title,url);ui(()->{dialog.dismiss();render();toast(tx("ذخیره شد","Saved"));});}
@@ -881,17 +878,20 @@ public final class MainActivity extends Activity {
   }
 
   void servers(String filter) {
-    header(Language.t("سرورها"), Language.t("مدیریت اتصال‌ها"));
+    ensureServerGroup();
+    JSONObject active = groupById(serverGroup);
+    header(Language.t("سرورها"),tx("ساب انتخاب‌شده: ","Selected subscription: ")+(active == null ? tx("کانفیگ‌های شخصی","Personal configurations") : groupDisplayName(active)));
     LinearLayout actions = row();
     pingAction=actionButton(QuickPing.ACTIVE.get()?tx("توقف تست","Stop test"):tx("تست پینگ", "Ping list"), () -> ping(false));
     actions.addView(pingAction,new LinearLayout.LayoutParams(0,-2,1));
-    actions.addView(actionButton(tx("مدیریت لیست‌ها", "Manage lists"), this::groups),new LinearLayout.LayoutParams(0,-2,1));
+
     body.addView(actions);gap(body,10);
-    pingStatus=text(QuickPing.ACTIVE.get()?tx("در حال تست گروهی…","Testing list…"):tx("پینگ واقعی؛ نمایش از کمترین تأخیر", "Verified ping; lowest latency first"),12,MUTED,false);
+    pingStatus=text(QuickPing.ACTIVE.get()?tx("در حال تست گروهی…","Testing list…"):"",12,MUTED,false);
+    pingStatus.setVisibility(QuickPing.ACTIVE.get()?View.VISIBLE:View.GONE);
     right(pingStatus);body.addView(pingStatus);gap(body,8);
     LinearLayout filters=row();
-    filters.addView(actionButton(tx("لیست: ", "List: ")+selectedGroupName(),this::selectServerGroup),new LinearLayout.LayoutParams(0,-2,3));
-    filters.addView(actionButton(favoritesOnly?"★":"☆",()->{favoritesOnly=!favoritesOnly;render();}),new LinearLayout.LayoutParams(0,-2,1));
+
+    filters.addView(actionButton(favoritesOnly?"★":"☆",()->{favoritesOnly=!favoritesOnly;render();}),new LinearLayout.LayoutParams(dp(48),-2));
     body.addView(filters);gap(body,8);
     EditText search = input(Language.t("جستجوی نام یا پروتکل"), filter, false);
     search.setSingleLine(true);
@@ -900,7 +900,10 @@ public final class MainActivity extends Activity {
     LinearLayout list = column();
     serverList = list;
     body.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
-    Runnable fill = () -> { serverQuery = search.getText().toString(); fillServers(list, serverQuery); };
+    Runnable fill = () -> {
+      if(serverList!=list||!page.equals("servers"))return;
+      serverQuery = search.getText().toString(); fillServers(list, serverQuery);
+    };
     fill.run();
     search.addTextChangedListener(
         new android.text.TextWatcher() {
@@ -919,24 +922,29 @@ public final class MainActivity extends Activity {
     if(!(list.getTag() instanceof ServerListAdapter)) {
       list.removeAllViews();serverAdapter=new ServerListAdapter(this,"detail");list.setTag(serverAdapter);
       ListView virtual=new ListView(this);virtual.setDivider(null);virtual.setCacheColorHint(android.graphics.Color.TRANSPARENT);virtual.setClipToPadding(false);virtual.setItemsCanFocus(true);virtual.setAdapter(serverAdapter);
-      TextView empty=text(tx("در حال آماده‌سازی فهرست…","Preparing server list…"),15,MUTED,false);empty.setGravity(Gravity.CENTER);list.addView(empty,new LinearLayout.LayoutParams(-1,-2));virtual.setEmptyView(empty);list.addView(virtual,new LinearLayout.LayoutParams(-1,0,1));
+      TextView empty=text(tx("سروری با این فیلتر پیدا نشد","No matching server"),15,MUTED,false);empty.setGravity(Gravity.CENTER);list.addView(empty,new LinearLayout.LayoutParams(-1,-2));virtual.setEmptyView(empty);list.addView(virtual,new LinearLayout.LayoutParams(-1,0,1));
     }
-    final ServerListAdapter adapter=(ServerListAdapter)list.getTag();final int generation=++serverLoadGeneration;
-    final String group=serverGroup;final boolean favorites=favoritesOnly,translate=store.prefs.getBoolean("translateNames",true),english=Language.english;
-    if(serverLoad!=null)serverLoad.cancel(false);
-    serverLoad=io.submit(()->{
-      java.util.List<Profile> found=ServerListQuery.select(store.snapshot(),group,favorites,query,translate,english);
-      ui(()->{
-        if(generation!=serverLoadGeneration||serverList!=list||!page.equals("servers"))return;
-        ((TextView)list.getChildAt(0)).setText(tx("سروری با این فیلتر پیدا نشد؛ سرور اضافه کنید یا فیلتر را تغییر دهید","No matching server; add a profile or change the filter"));
-        adapter.submit(found);
-      });
-    });
+    // This is an in-memory filter/sort. Never queue it behind downloads or ping jobs.
+    ServerListAdapter adapter=(ServerListAdapter)list.getTag();
+    adapter.submit(ServerListQuery.select(store.snapshot(),serverGroup,favoritesOnly,query,translateProfileNames(),Language.english));
   }
 
   int serverCardBackground(boolean connected){return connected?(palette.light?0xFFE0EFE6:0xFF123A2B):CARD;}
   Profile selectedProfile(){return store.selected();}
-  void selectServer(Profile p){store.select(p);if(serverAdapter!=null)serverAdapter.notifyDataSetChanged();}
+  private boolean selectionRefreshPosted;
+  void selectServer(Profile p){
+    if(p==null)return;
+    Profile current=store.selected();
+    if(current!=null&&current.id.equals(p.id))return;
+    // A refresh can replace profile instances while a recycled row is still receiving taps.
+    for(Profile saved:store.snapshot())if(saved.id.equals(p.id)){
+      store.select(saved);
+      if(!selectionRefreshPosted){selectionRefreshPosted=true;handler.post(()->{
+        selectionRefreshPosted=false;if(serverAdapter!=null)serverAdapter.notifyDataSetChanged();
+      });}
+      return;
+    }
+  }
   void toggleFavorite(Profile p){
     p.favorite=!p.favorite;if(favoritesOnly&&serverList!=null)fillServers(serverList,serverQuery);else if(serverAdapter!=null)serverAdapter.notifyDataSetChanged();
     io.execute(()->{try{store.save();}catch(Exception error){ui(()->toast(tx("ذخیره نشد","Could not save")));}});
@@ -956,28 +964,65 @@ public final class MainActivity extends Activity {
     icon.setContentDescription(description);icon.setOnClickListener(v->action.run());return icon;
   }
 
-  String selectedGroupName() {
-    if(serverGroup.equals("all")) return tx("همه سرورها", "All servers");
-    if(serverGroup.equals("manual")) return tx("دستی", "Manual");
-    synchronized(store){for(JSONObject g:store.groups)if(g.optString("id").equals(serverGroup))return groupDisplayName(g);}
-    return tx("همه سرورها", "All servers");
+  void ensureServerGroup(){
+    if(!serverGroup.equals("all")&&(serverGroup.equals("manual")||store.groups.stream().anyMatch(g->serverGroup.equals(g.optString("id")))))return;
+    Profile selected=store.selected();
+    serverGroup=selected!=null?selected.group:store.groups.isEmpty()?"manual":store.groups.get(0).optString("id");
+  }
+  void chooseSubscription(String id){
+    serverGroup=id;serverQuery="";
+    Profile selected=store.selected();
+    if(selected==null||!id.equals(selected.group))for(Profile p:store.snapshot())if(id.equals(p.group)){store.select(p);break;}
+  }
+  JSONObject groupById(String id) {
+    synchronized(store){for(JSONObject g:store.groups)if(id.equals(g.optString("id")))return g;}
+    return null;
+  }
+
+  String connectionTag(Profile p) {
+    return p.protocol.equals("wireguard") ? "WG" : p.protocol.equals("openvpn") ? "OVPN" : p.protocolLabel();
+  }
+
+  LinearLayout subscriptionTile(JSONObject g, Dialog dialog) {
+    String id=g.optString("id");boolean remote=!g.optString("url").isEmpty();
+    LinearLayout tile=settingsCard(), heading=row();
+    Profile current=store.selected();boolean chosen=current!=null&&id.equals(current.group);
+    TextView name=text((g.optBoolean("pinned")?"📌  ":"")+(chosen?"✓  ":"")+groupDisplayName(g),16,INK,true);right(name);
+    View more=icon("more",tx("گزینه‌های اشتراک","Subscription options"),()->{});more.setOnClickListener(v->groupActions(g,v));heading.addView(more);
+    weighted(heading,name);java.util.List<Profile> entries=new ArrayList<>();for(Profile p:store.snapshot())if(id.equals(p.group))entries.add(p);
+    TextView tag=text(remote?"SUB":entries.size()==1?connectionTag(entries.get(0)):"CONFIG",11,GOLD,true);tag.setPadding(dp(8),dp(4),dp(8),dp(4));heading.addView(tag);tile.addView(heading);
+    if(remote){
+      long total=g.optLong("total");long used=SubscriptionMetadata.used(g);
+      int progress=total>0?(int)Math.min(1000,used*1000.0/total):0;
+      ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(1000);bar.setProgress(progress);bar.setProgressTintList(android.content.res.ColorStateList.valueOf(GOLD));
+      gap(tile,8);tile.addView(bar,new LinearLayout.LayoutParams(-1,dp(6)));gap(tile,8);
+      String percent=total>0&&SubscriptionMetadata.usageKnown(g)?String.format(Locale.US,"%.1f%% · ",used*100.0/total):"";
+      TextView quota=text(percent+SubscriptionMetadata.volume(g,Language.english),12,INK,false);right(quota);tile.addView(quota);
+      TextView expiry=text(SubscriptionMetadata.expiry(g,System.currentTimeMillis()/1000,Language.english),12,MUTED,false);right(expiry);tile.addView(expiry);
+    } else {
+      long count=store.snapshot().stream().filter(p->id.equals(p.group)).count();TextView size=text(count+tx(" کانفیگ"," configurations"),12,MUTED,false);right(size);tile.addView(size);
+    }
+    if(chosen){GradientDrawable border=shape(palette.tint(.12f),16);border.setStroke(dp(1),GOLD);tile.setBackground(border);}
+    tile.setContentDescription(groupDisplayName(g));tile.setOnClickListener(v->{chooseSubscription(id);dialog.dismiss();render();});return tile;
   }
 
   void selectServerGroup() {
-    LinearLayout choices=column();choices.setPadding(dp(18),dp(12),dp(18),dp(12));
-    java.util.List<String> ids=new ArrayList<>(Arrays.asList("all","manual"));
-    java.util.List<String> names=new ArrayList<>(Arrays.asList(tx("همه سرورها", "All servers"),tx("دستی", "Manual")));
-    synchronized(store){for(JSONObject g:store.groups){ids.add(g.optString("id"));names.add(groupDisplayName(g));}}
-    ScrollView scroll=new ScrollView(this);scroll.addView(choices);
-    AlertDialog dialog=new AlertDialog.Builder(this).setTitle(tx("انتخاب لیست سرورها", "Choose server list")).setView(scroll).setNegativeButton(tx("بستن", "Close"),null).create();
-    for(int i=0;i<ids.size();i++){
-      String id=ids.get(i);long count=store.snapshot().stream().filter(p->id.equals("all")||p.group.equals(id)).count();
-      LinearLayout tile=settingsCard();TextView title=text((id.equals(serverGroup)?"✓  ":"")+names.get(i),16,INK,true);right(title);tile.addView(title);
-      TextView size=text(count+tx(" سرور", " servers"),13,MUTED,false);right(size);tile.addView(size);
-      if(id.equals(serverGroup)){GradientDrawable border=shape(palette.tint(.15f),18);border.setStroke(dp(2),GOLD);tile.setBackground(border);}
-      tile.setOnClickListener(v->{serverGroup=id;dialog.dismiss();render();});choices.addView(tile);gap(choices,10);
+    if(activeSheet!=null&&activeSheet.isShowing())return;
+    ensureServerGroup();
+    Dialog dialog=new Dialog(this);activeSheet=dialog;
+    LinearLayout content=column();content.setPadding(dp(18),dp(12),dp(18),dp(20));
+    View handle=new View(this);handle.setBackground(shape(LINE,3));LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(dp(36),dp(4));hp.gravity=Gravity.CENTER_HORIZONTAL;content.addView(handle,hp);gap(content,12);
+    LinearLayout heading=row();heading.addView(icon("close",tx("بستن","Close"),dialog::dismiss));TextView title=text(tx("اشتراک‌ها و کانفیگ‌ها","Subscriptions & configurations"),20,INK,true);right(title);weighted(heading,title);content.addView(heading);gap(content,12);
+    java.util.List<JSONObject> ordered; synchronized(store){ordered=new ArrayList<>(store.groups);}ordered.sort(Comparator.comparing(g->!g.optBoolean("pinned")));for(JSONObject g:ordered){content.addView(subscriptionTile(g,dialog));gap(content,10);}
+    for(Profile p:store.snapshot())if(p.group.equals("manual")){
+      LinearLayout tile=settingsCard(),line=row();line.addView(icon("more",tx("گزینه‌های سرور","Server options"),()->{dialog.dismiss();profileOptions(p);}));
+      TextView name=text(p.name,16,INK,true);right(name);weighted(line,name);TextView tag=text(connectionTag(p),12,GOLD,true);line.addView(tag);tile.addView(line);
+      tile.setOnClickListener(v->{store.select(p);serverGroup=p.group;serverQuery="";dialog.dismiss();render();});content.addView(tile);gap(content,10);
     }
-    dialog.show();
+    content.addView(actionButton(tx("افزودن اشتراک یا کانفیگ","Add subscription or configuration"),()->{dialog.dismiss();importDialog("");}));
+    ScrollView scroll=new ScrollView(this);scroll.addView(content);dialog.setContentView(scroll);dialog.show();
+    Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(shape(BG,24));window.setGravity(Gravity.BOTTOM);window.setLayout(-1,Math.min(dp(640),(int)(getResources().getDisplayMetrics().heightPixels*.82f)));window.setDimAmount(.45f);}
+    if(motionEnabled()){content.setTranslationY(dp(32));content.setAlpha(0);content.animate().translationY(0).alpha(1).setDuration(200).start();}
   }
 
   String countryLabel(Profile p) {
@@ -988,7 +1033,7 @@ public final class MainActivity extends Activity {
   }
 
   String pingLabel(Profile p) {
-    if(QuickPing.RUNNING.contains(p.id))return tx("در حال تست", "Testing");
+    if(QuickPing.RUNNING.contains(p.id))return tx("در حال تست پینگ…", "Testing ping…");
     if(p.pingStatus>0)return p.pingStatus+" ms";
     return p.pingStatus==-2?tx("پشتیبانی نشد", "Unsupported"):p.pingStatus==-1?tx("بی‌پاسخ", "Timeout"):tx("تست پینگ", "Test ping");
   }
@@ -998,10 +1043,12 @@ public final class MainActivity extends Activity {
   }
 
   void updateBestProgress() {
-    if (pingStatus != null && (QuickPing.ACTIVE.get()||NexoraVpnService.searchingBest)) pingStatus.setText(QuickPing.ACTIVE.get()
+    boolean active=QuickPing.ACTIVE.get()||NexoraVpnService.searchingBest;
+    if(pingStatus!=null)pingStatus.setVisibility(active?View.VISIBLE:View.GONE);
+    if (pingStatus != null && !stopPing && active) pingStatus.setText(QuickPing.ACTIVE.get()
         ? tx("در حال تست گروهی…", "Testing list…")
         : NexoraVpnService.message);
-    if (serverAdapter != null && page.equals("servers")) serverAdapter.notifyDataSetChanged();
+    if (active && serverAdapter != null && page.equals("servers")) serverAdapter.notifyDataSetChanged();
   }
 
   void editConfig(Profile p) {configEditor=new ConfigEditorDialog(this,p);configEditor.show();}
@@ -1135,7 +1182,7 @@ public final class MainActivity extends Activity {
 
   boolean translateProfileNames() { return store.prefs.getBoolean("translateNames",true); }
 
-  String groupDisplayName(JSONObject group){return CountryNames.label(group.optString("name",tx("اشتراک بدون نام","Unnamed subscription")),translateProfileNames(),Language.english);}
+  String groupDisplayName(JSONObject group){return SubscriptionMetadata.displayName(group);}
 
   String displayName(Profile p) {
     return CountryNames.profileLabel(p,translateProfileNames(),Language.english);
@@ -1151,28 +1198,38 @@ public final class MainActivity extends Activity {
   }
 
   void startPing(java.util.List<Profile> profiles) {
-    if (QuickPing.ACTIVE.get() || ownsPing) { QuickPing.cancelled=true;return; }
-    if (NexoraVpnService.searchingBest) { toast(tx("جستجوی سرور در حال اجراست", "Server search is running"));return; }
-    if (profiles.isEmpty()) { toast(tx("ابتدا سرور اضافه کنید", "Add a server first"));return; }
-    ownsPing=true;
+    if(ownsPing){
+      if(!stopPing){stopPing=true;QuickPing.cancelled=true;updatePingUi();}
+      else {pendingPing=new ArrayList<>(profiles);}
+      return;
+    }
+    if(QuickPing.ACTIVE.get()){toast(tx("تست قبلی در حال توقف است","Previous test is stopping"));return;}
+    if(NexoraVpnService.searchingBest){toast(tx("جستجوی سرور در حال اجراست","Server search is running"));return;}
+    if(profiles.isEmpty()){toast(tx("ابتدا سرور اضافه کنید","Add a server first"));return;}
+    ownsPing=true;stopPing=false;pingFailed=false;
+    for(Profile p:profiles)QuickPing.RUNNING.add(p.id);
+    updatePingUi();
     io.execute(()->{
-      try {
-        QuickPing.test(this,profiles,(done,total,p)->ui(()->{
-          if(pingStatus!=null)pingStatus.setText(tx("در حال تست گروهی…","Testing list…"));
-          if(pingAction!=null)pingAction.setText(tx("توقف تست","Stop test"));
-          if(serverAdapter!=null&&(done==0||done==total))serverAdapter.notifyDataSetChanged();
-        }),()->!alive);
-      }catch(Exception error){ui(()->toast(tx("تست پینگ اجرا نشد","Could not run ping test")));}
-      finally {
+      try{
+        QuickPing.test(this,profiles,(done,total,p)->ui(this::updatePingUi),()->!alive||stopPing);
+      }catch(Exception error){pingFailed=!stopPing;if(!stopPing)ui(()->toast(tx("تست پینگ اجرا نشد","Could not run ping test")));}
+      finally{
         try{store.save();}catch(Exception ignored){}
         ui(()->{
-          ownsPing=false;
-          if(pingAction!=null)pingAction.setText(tx("تست پینگ","Ping list"));
-          if(pingStatus!=null)pingStatus.setText(QuickPing.cancelled?tx("تست متوقف شد","Test stopped"):tx("تست تمام شد","Test completed"));
-          if(serverList!=null && page.equals("servers"))fillServers(serverList,serverQuery);
+          boolean stopped=stopPing;ownsPing=false;updatePingUi();
+          if(pingStatus!=null)pingStatus.setText(pingFailed?tx("تست پینگ اجرا نشد؛ دوباره تلاش کنید","Ping test failed; try again"):stopped?tx("تست متوقف شد","Test stopped"):tx("تست تمام شد","Test completed"));
+          if(serverList!=null&&page.equals("servers"))fillServers(serverList,serverQuery);
+          java.util.List<Profile> next=pendingPing;pendingPing=null;if(next!=null)startPing(next);
         });
       }
     });
+  }
+
+  void updatePingUi(){
+    if(pingAction!=null)pingAction.setText(ownsPing&&!stopPing?tx("توقف تست","Stop test"):tx("تست پینگ","Ping list"));
+    if(pingStatus!=null&&ownsPing)pingStatus.setText(stopPing?tx("در حال توقف…","Stopping…"):tx("در حال تست پینگ…","Testing ping…"));
+    if(homePing!=null)homePing.setText(qualityText(store.selected()));
+    if(serverAdapter!=null)serverAdapter.notifyDataSetChanged();
   }
 
   void runQuality(boolean choose, boolean speed) {
@@ -1318,6 +1375,7 @@ public final class MainActivity extends Activity {
     t.setOnClickListener(
         v -> {
           t.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+          if(motionEnabled()){t.setScaleX(.96f);t.setScaleY(.96f);t.animate().scaleX(1).scaleY(1).setDuration(220).start();}
           action.run();
         });
     return t;
@@ -1384,7 +1442,7 @@ public final class MainActivity extends Activity {
   void importComplete() {
     if (activeSheet != null) { activeSheet.dismiss(); activeSheet = null; }
     importCountBefore = -1;
-    page = "servers"; serverGroup = "all"; serverQuery = ""; favoritesOnly = false;
+    page = "servers"; serverGroup = "all"; ensureServerGroup(); serverQuery = ""; favoritesOnly = false;
     render();
   }
 
@@ -1985,7 +2043,8 @@ public final class MainActivity extends Activity {
     if (updateDialog != null) updateDialog.dismiss();
     power=null;stateLabel=null;detailLabel=null;trafficLabel=null;
     if (!updateGateVisible) {
-      updateGateVisible=true;
+      updateGateVisible = true;
+      stopPing = true;
       QuickPing.cancelled = true;
       startService(new Intent(this,NexoraVpnService.class).setAction(NexoraVpnService.STOP));
     }
@@ -2032,7 +2091,7 @@ public final class MainActivity extends Activity {
     }
     long age = store.prefs.getInt("subscriptionHours", 6) * 3600000L;
     for (JSONObject group : groups)
-      if (!group.optString("url").isEmpty() && System.currentTimeMillis() - group.optLong("updated") >= age) refreshGroup(group);
+      if (!group.optString("url").isEmpty() && (group.optInt("nameVersion")<221 || (store.prefs.getBoolean("autoSubscriptions",true) && System.currentTimeMillis() - group.optLong("updated") >= age))) refreshGroup(group);
   }
 
   void section(LinearLayout l, String name) {

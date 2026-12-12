@@ -32,7 +32,7 @@ public final class TransferActivity extends Activity {
   private String outputFile = "";
   private TransferCodec.Envelope lastExport;
 
-  private String displayLabel(String name){return CountryNames.label(name,store.prefs.getBoolean("translateNames",true),Language.english);}
+  private String displayLabel(String name){return name;}
 
   private String tr(String fa, String en) {
     return Language.tr(fa, en);

@@ -1,23 +1,23 @@
 # پیگیری نکسورا اندروید ۲٫۵٫۴ — بیلد ۲۱۴
 
 تاریخ: ۲۰۲۶-۱۲-۱۱، ۲۰ آذر ۱۴۰۵
-سورس فعال: `D:\nexora android\source`
-APK امضاشده: `D:\nexora android\current-build\Nexora-Android-2.5.4-build214.apk`
-فایل پیگیری ثابت: `D:\nexora android\work\Nexora-Android-214-progress-fa.md`
-شاهدهای تست: `D:\nexora android\work\revision214`
+سورس فعال: `D:\Projects\01-Nexora-Android\Project\source`
+APK امضاشده: `D:\Projects\01-Nexora-Android\Project\current-build\Nexora-Android-2.5.4-build214.apk`
+فایل پیگیری ثابت: `D:\Projects\01-Nexora-Android\Project\work\Nexora-Android-214-progress-fa.md`
+شاهدهای تست: `D:\Projects\01-Nexora-Android\Project\work\revision214`
 ادامه کار، کش Gradle، فایل موقت، شبیه‌ساز و خروجی جدید در D انجام شد. Android SDK و JDK نصب‌شده قبلی از C خوانده شدند. نسخه‌ها و آرشیوهای قدیمی در Documents هم وجود دارند؛ سورس فعال روی D است. فایل‌های قبلی حذف نشدند.
 
 ## فایل‌های مهم برای نگهداری و آپدیت
 
 | فایل یا پوشه | کاربرد |
 |---|---|
-| `D:\nexora android\private\signing\nexora-release.p12` | کلید خصوصی امضای اندروید؛ برای آپدیت همان برنامه نصب‌شده باید حفظ شود |
-| `D:\nexora android\private\signing\signing-secrets.json` | رمزها، نام کلید و مشخصات همان keystore؛ همراه کلید لازم است |
-| `D:\nexora android\private\.github-token` | دسترسی انتشار گیت‌هاب؛ برای ساخت APK یا نصب آپدیت لازم نیست و قابل جایگزینی است |
-| `D:\nexora android\source` | سورس، Gradle، موتورهای همراه، منابع و اسکریپت‌ها؛ برای ادامه توسعه نگهداری شود |
-| `D:\nexora android\tools\build-release.ps1` | ساخت امضاشده با فایل‌های private/signing |
-| `D:\nexora android\tools\repositories.gradle` و `tools\local-maven` و `work\gradle-user-home` | وابستگی و کش ساخت آفلاین |
-| `D:\nexora android\current-build` | APKهای نسخه‌های قبلی؛ برای ساخت دلتا و بررسی ارتقا نگهداری شوند |
+| `D:\Projects\01-Nexora-Android\Project\private\signing\nexora-release.p12` | کلید خصوصی امضای اندروید؛ برای آپدیت همان برنامه نصب‌شده باید حفظ شود |
+| `D:\Projects\01-Nexora-Android\Project\private\signing\signing-secrets.json` | رمزها، نام کلید و مشخصات همان keystore؛ همراه کلید لازم است |
+| `D:\Projects\01-Nexora-Android\Project\private\.github-token` | دسترسی انتشار گیت‌هاب؛ برای ساخت APK یا نصب آپدیت لازم نیست و قابل جایگزینی است |
+| `D:\Projects\01-Nexora-Android\Project\source` | سورس، Gradle، موتورهای همراه، منابع و اسکریپت‌ها؛ برای ادامه توسعه نگهداری شود |
+| `D:\Projects\01-Nexora-Android\Project\tools\build-release.ps1` | ساخت امضاشده با فایل‌های private/signing |
+| `D:\Projects\01-Nexora-Android\Project\tools\repositories.gradle` و `tools\local-maven` و `work\gradle-user-home` | وابستگی و کش ساخت آفلاین |
+| `D:\Projects\01-Nexora-Android\Project\current-build` | APKهای نسخه‌های قبلی؛ برای ساخت دلتا و بررسی ارتقا نگهداری شوند |
 
 هیچ محتوای کلید یا رمز در این گزارش درج نشده است. اثرانگشت گواهی عمومی امضا: `72c98023fb62b4a7e94588d0964f4188cfe4156d2485b0fe7f697babf79d37b8`.
 

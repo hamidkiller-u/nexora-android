@@ -40,9 +40,10 @@ public final class QuickPing {
     Map<Profile,Integer> pending=new LinkedHashMap<>();
     try {
       for(Profile p:profiles)RUNNING.add(p.id);progress.changed(0,total,null);
-      for(int start=0;start<profiles.size();start+=32){
+      // Each profile races three TLS handshakes. Small batches avoid starving the live VPN.
+      for(int start=0;start<profiles.size();start+=6){
         if(cancelled||abort.getAsBoolean()||Thread.currentThread().isInterrupted())return;
-        List<Profile> batch=profiles.subList(start,Math.min(start+32,profiles.size()));
+        List<Profile> batch=profiles.subList(start,Math.min(start+6,profiles.size()));
         try(ProfileProbe probe=new ProfileProbe(context,()->cancelled||abort.getAsBoolean(),0)){
           measureGroup(probe,batch,pending,abort);
         }

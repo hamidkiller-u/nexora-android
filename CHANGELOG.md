@@ -1,3 +1,7 @@
+# 2.5.12 / build 222
+
+Improved country translation, subscription naming, immediate server navigation, and DNS via the internal TCP proxy. Signed APK and verified direct deltas for previous builds.
+
 # تغییرات نکسورا اندروید
 
 ## 2.5.3 / build213

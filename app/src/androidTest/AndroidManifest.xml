@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-  <application android:usesCleartextTraffic="true"><receiver android:name="ir.nexora.android.ui.TunTrafficReceiver" android:exported="true"/><receiver android:name="ir.nexora.android.ui.Route216Receiver" android:exported="true"/></application>
+  <application android:usesCleartextTraffic="true"><receiver android:name="ir.nexora.android.ui.PhoneRoute221Receiver" android:exported="true"/><receiver android:name="ir.nexora.android.ui.PhoneRoute220Receiver" android:exported="true"/><receiver android:name="ir.nexora.android.ui.PhoneRoute218Receiver" android:exported="true"/><receiver android:name="ir.nexora.android.ui.TunTrafficReceiver" android:exported="true"/><receiver android:name="ir.nexora.android.ui.Route216Receiver" android:exported="true"/></application>
   <instrumentation android:name="ir.nexora.android.ui.RevisionRunner" android:targetPackage="ir.nexora.android.debug" />
   <instrumentation android:name="ir.nexora.android.ui.Revision214Runner" android:targetPackage="ir.nexora.android.debug" />
   <instrumentation android:name="ir.nexora.android.ui.Revision215Runner" android:targetPackage="ir.nexora.android.debug" />

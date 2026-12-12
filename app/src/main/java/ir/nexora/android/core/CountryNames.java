@@ -35,6 +35,17 @@ public final class CountryNames {
     CODES=Pattern.compile("(?<![\\p{L}])("+String.join("|",EN.keySet())+")(?![\\p{L}])",Pattern.CASE_INSENSITIVE);
   }
   private static String normal(String s){return s.replace('ي','ی').replace('ك','ک').replaceAll("[\\s_\\-\u200c]+"," ").trim().toLowerCase(Locale.ROOT);}
+  private static String displayText(String value){
+    if(value==null)return "";
+    StringBuilder out=new StringBuilder();
+    value.codePoints().forEach(cp->{
+      // NFKC leaves negative squared/circled Latin letters unchanged (🅳🅴, 🅰...).
+      if(cp>=0x1F170&&cp<=0x1F189)out.append((char)('A'+cp-0x1F170));
+      else if(cp>=0x1F150&&cp<=0x1F169)out.append((char)('A'+cp-0x1F150));
+      else out.appendCodePoint(cp);
+    });
+    return DisplayText.clean(out.toString());
+  }
   private static Pattern pattern(Collection<String> keys){
     List<String> sorted=new ArrayList<>(keys);sorted.sort(Comparator.comparingInt(String::length).reversed());
     List<String> terms=new ArrayList<>();for(String key:sorted){List<String> parts=new ArrayList<>();for(String part:key.split(" "))parts.add(Pattern.quote(part));terms.add(String.join("[\\s_\\-\u200c]+",parts));}
@@ -55,7 +66,12 @@ public final class CountryNames {
   }
   private static String flagCode(String name){int[] points=name.codePoints().toArray();for(int i=0;i+1<points.length;i++)if(points[i]>=0x1F1E6&&points[i]<=0x1F1FF&&points[i+1]>=0x1F1E6&&points[i+1]<=0x1F1FF){String code=""+(char)('A'+points[i]-0x1F1E6)+(char)('A'+points[i+1]-0x1F1E6);if(EN.containsKey(code))return code;}return "";}
   public static String country(String name){
-    if(name==null)return "";name=DisplayText.clean(name);String flag=flagCode(name);if(!flag.isEmpty())return flag;
+    if(name==null)return "";
+    String key="country:"+name,cached=CACHE.get(key);if(cached!=null)return cached;
+    String result=findCountry(name);CACHE.put(key,result);return result;
+  }
+  private static String findCountry(String name){
+    if(name==null)return "";name=displayText(name);String flag=flagCode(name);if(!flag.isEmpty())return flag;
     String clean=PROTECTED.matcher(name).replaceAll(" ");Matcher full=COUNTRY.matcher(clean);
     if(full.find())return ALIASES.get(normal(full.group()));
     Matcher code=CODES.matcher(clean);
@@ -72,12 +88,38 @@ public final class CountryNames {
   }
   public static String display(String name,boolean translate,boolean english){return label(name,translate,english);}
   public static String profileLabel(Profile profile,boolean translate,boolean english){
-    return label(profile.name,translate,english);
+    if(!translate)return profile.name;
+    if(metadataLabel(profile.name))return profile.name;
+    String cacheKey="profile:"+(english?"en:":"fa:")+profile.name;
+    String cached=CACHE.get(cacheKey);if(cached!=null)return cached;
+    String clean=displayText(profile.name);
+    if(clean.isEmpty())return english?"Unnamed server":"سرور بدون نام";
+    // Translate countries and billing markers only; provider labels and technical terms stay intact.
+    String translated=unprotected(clean,part->{
+      Matcher m=COUNTRY.matcher(part);StringBuffer out=new StringBuffer();
+      while(m.find())m.appendReplacement(out,Matcher.quoteReplacement(countryName(ALIASES.get(normal(m.group())),english)));m.appendTail(out);
+      String named=out.toString();m=CODES.matcher(named);out=new StringBuffer();
+      while(m.find())m.appendReplacement(out,Matcher.quoteReplacement(codeAllowed(named,m)||m.group().equalsIgnoreCase(flagCode(clean))?countryName(m.group(),english):m.group()));m.appendTail(out);
+      String result=out.toString().replaceAll("(?iu)(?<![\\p{L}])(?:half[\\s_\u200c-]*(?:price|traffic)|نیم[\\s_\u200c-]*بها)(?![\\p{L}])",english?"Half price":"نیم بها");
+      // Bare decimal factors are used by providers in parentheses, e.g. (2.5).
+      String number="[0-9۰-۹]+(?:[.٫][0-9۰-۹]+)?";
+      String factor=english?"Factor ":"ضریب ";
+      result=result.replaceAll("(?iu)(?<![\\p{L}0-9])(?:factor|multiplier|ضریب)\\s*[:=x×]?\\s*("+number+")",factor+"$1");
+      result=result.replaceAll("(?iu)(?<![\\p{L}0-9])(?:x|×)\\s*("+number+")(?![\\p{L}0-9])",factor+"$1");
+      result=result.replaceAll("(?iu)(?<![\\p{L}0-9])("+number+")\\s*(?:x|×)(?![\\p{L}0-9])",factor+"$1");
+      result=result.replaceAll("\\(\\s*([0-9۰-۹]+[.٫][0-9۰-۹]+)\\s*\\)","("+factor+"$1)");
+      return (english?DUPLICATE_EN:DUPLICATE_FA).matcher(result).replaceAll("$1");
+    });
+    CACHE.put(cacheKey,translated);return translated;
+  }
+  public static boolean metadataLabel(String name){
+    String clean=DisplayText.clean(name).replaceAll("(?iu)half[\\s_-]*traffic", "");
+    return clean.matches("(?is).*(?:[0-9۰-۹]+(?:[.,][0-9۰-۹]+)?\\s*(?:[KMGT]i?B|گیگابایت|مگابایت|روز|days?)\\b|∞|نامحدود|unlimited|expire|remaining|traffic|حجم|انقضا|باقی.?مانده).*" );
   }
   public static String countryName(String code,boolean english){return (english?EN:FA).getOrDefault(code.toUpperCase(Locale.ROOT),"");}
   public static String label(String name,boolean translate,boolean english){
     if(!translate||name==null)return name;String key=(english?"en:":"fa:")+name,cached=CACHE.get(key);if(cached!=null)return cached;
-    String cleaned=DisplayText.clean(name.replaceAll("[⁰¹²³⁴⁵⁶⁷⁸⁹]", ""));
+    String cleaned=displayText(name.replaceAll("[⁰¹²³⁴⁵⁶⁷⁸⁹]", ""));
     String result=unprotected(cleaned,part->translatePart(part,english)).trim();
     String code=country(cleaned);
     if(!code.isEmpty()&&withoutFlags(result).isEmpty())result=flag(cleaned)+" "+(english?EN:FA).get(code);

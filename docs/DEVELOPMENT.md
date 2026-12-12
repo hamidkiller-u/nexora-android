@@ -1,6 +1,6 @@
 # Development
 
-Current Android release: **2.5.6 / build 216**. See [revision216-fa.md](revision216-fa.md) for release validation and known limits.
+Current Android release: **2.5.12 / build 222**. See [revision222-fa.md](revision222-fa.md) for release validation and known limits.
 
 ## Source layout
 
@@ -25,7 +25,7 @@ Signed releases use `scripts/build-release.ps1` with the existing private signin
 
 ## Publication
 
-Start shared-site changes from a fresh production snapshot and preserve concurrent Windows changes. Do not deploy a standalone Android site over the shared production Worker. APK releases are hosted on GitHub; build-216 delta packages are hosted by the dedicated `nexora-android-updates` Worker and served through the existing public download paths.
+Start shared-site changes from a fresh production snapshot and preserve concurrent Windows changes. Do not deploy a standalone Android site over the shared production Worker. APK releases are hosted on GitHub; build-222 APK and delta packages are served from versioned Cloudflare storage through the shared Worker and served through the existing public download paths.
 
 Release assets contain APK installation packages and source only. CI runs checks without publishing downloadable debug packages. Promotional media generation tools have been removed from this repository.
 

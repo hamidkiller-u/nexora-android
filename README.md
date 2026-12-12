@@ -6,7 +6,7 @@
 
 [فارسی](README_fa.md) · **English**
 
-[**Download APK · 2.5.6**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.6-build216/Nexora-Android-2.5.6-build216.apk) · [All releases](https://github.com/hamidkiller-u/nexora-android/releases) · [Website](https://hamidgogoli.ir)
+[**Download APK · 2.5.12**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-Android-2.5.12-build222.apk) · [All releases](https://github.com/hamidkiller-u/nexora-android/releases) · [Website](https://hamidgogoli.ir)
 
 </div>
 
@@ -14,7 +14,7 @@
 
 | Platform | Architecture | Download |
 | --- | --- | --- |
-| Android 7.0 and later | ARM64 / ARMv8 and ARMv7 | [**Universal APK — 2.5.6 · build 216**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.6-build216/Nexora-Android-2.5.6-build216.apk) |
+| Android 7.0 and later | ARM64 / ARMv8 and ARMv7 | [**Universal APK — 2.5.12 · build 222**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-Android-2.5.12-build222.apk) |
 
 One APK includes both `arm64-v8a` and `armeabi-v7a`. You do not need to build the source or choose an architecture. This Android package does not support iOS, Windows, macOS, Linux or x86-only Android devices.
 
@@ -35,12 +35,12 @@ One APK includes both `arm64-v8a` and `armeabi-v7a`. You do not need to build th
 
 Android may ask to scan the app. Installation and connectivity depend on device policy, Android compatibility, and your server configuration. Physical ARM devices and every Android variant have not all been tested.
 
-## What's new in 2.5.6
+## What's new in 2.5.12
 
-Improved manual connection on weak networks, batch latency checks, selected-app routing and QR handling. Updated Android SDK support and automatic update download behaviour. Updates retain the existing application ID and signing certificate.
+Improved country-name translation and real subscription titles with optional custom names. Server lists respond immediately to navigation and repeated taps. DNS uses the internal TCP proxy route. Direct, verified delta updates are available for earlier builds. Updates retain the existing application ID and signing certificate.
 
 ## Source and support
 
-The repository contains the application source. [Browse this release's source](https://github.com/hamidkiller-u/nexora-android/tree/v2.5.6-build216), use GitHub's **Source code** downloads under each release, or [report a problem](https://github.com/hamidkiller-u/nexora-android/issues).
+The repository contains the application source. [Browse this release's source](https://github.com/hamidkiller-u/nexora-android/tree/v2.5.12-build222), use GitHub's **Source code** downloads under each release, or [report a problem](https://github.com/hamidkiller-u/nexora-android/issues).
 
 License: [GPL-3.0](LICENSE). Release downloads contain installation APKs and source only; promotional media and development build artifacts are not included.

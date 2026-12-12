@@ -10,11 +10,51 @@ public final class SubscriptionMetadata {
   public static String title(String supplied,String header,String address) {
     String value=ImportText.clean(supplied);
     if(!value.isEmpty())return value;
-    value=ImportText.clean(header);
-    if(value.regionMatches(true,0,"base64:",0,7))try{value=LinkParser.unbase64(value.substring(7));}catch(Exception invalid){value="";}
+    value=SubscriptionNames.decode(header);
     if(!value.isEmpty())return value;
-    try{String host=new URI(address).getHost();if(host!=null&&!host.isEmpty())return host;}catch(Exception ignored){}
+    try{
+      URI uri=new URI(address);
+      if(uri.getRawFragment()!=null&&!uri.getRawFragment().isEmpty())return DisplayText.clean(LinkParser.decode(uri.getRawFragment()));
+      java.util.Map<String,String> query=LinkParser.query(uri);
+      for(String key:new String[]{"name","title","remarks","remark","ps"})if(query.containsKey(key)&&!DisplayText.clean(query.get(key)).isEmpty())return DisplayText.clean(query.get(key));
+    }catch(Exception ignored){}
     return "اشتراک من";
+  }
+  public static String documentTitle(String body){
+    if(body==null||!body.trim().startsWith("<"))return "";
+    for(String pattern:new String[]{"(?is)<meta[^>]+(?:property|name)=[\"'](?:og:title|profile-title)[\"'][^>]+content=[\"']([^\"']+)","(?is)<title[^>]*>(.*?)</title>"}){
+      java.util.regex.Matcher m=java.util.regex.Pattern.compile(pattern).matcher(body);
+      if(m.find())return DisplayText.clean(m.group(1).replaceAll("<[^>]+>"," ").replace("&amp;","&").replace("&quot;","\"").replace("&#39;","'").replace("&nbsp;"," "));
+    }
+    return "";
+  }
+  public static String alias(JSONObject group) {
+    if(group.has("alias"))return group.optString("alias");
+    String name=group.optString("name");
+    return customName(group)&&!name.equals("اشتراک من")&&!name.equals("Subscription")?name:"";
+  }
+  public static String providerName(JSONObject group) {
+    String name=group.optString("providerName");
+    if(usableName(name,group.optString("url")))return name;
+    name=group.optString("name");
+    if(!customName(group)&&usableName(name,group.optString("url")))return name;
+    return title("","",group.optString("url"));
+  }
+  private static boolean usableName(String name,String address){
+    if(name.isEmpty()||name.equals("اشتراک من")||name.equals("Subscription")||name.equals(address))return false;
+    try {if(name.equalsIgnoreCase(new URI(address).getHost()))return false;}catch(Exception ignored){}
+    return true;
+  }
+  public static String displayName(JSONObject group) {
+    if(group.optString("url").isEmpty())return group.optString("name");
+    String provider=providerName(group),alias=alias(group);
+    if(provider.equals("اشتراک من"))return alias.isEmpty()?provider:alias;
+    return provider+(alias.isEmpty()||alias.equals(provider)?"":" ("+alias+")");
+  }
+  public static boolean customName(JSONObject group){
+    if(group.has("customName"))return group.optBoolean("customName");
+    String name=group.optString("name");
+    return !name.equals(title("","",group.optString("url")))&&!name.equals("اشتراک من")&&!name.isEmpty();
   }
   public static void apply(JSONObject group,String header)throws Exception {
     if(header==null)return;

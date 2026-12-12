@@ -143,6 +143,17 @@ public final class LinkParser {
   private static List<Profile> parseList(String text,int depth) throws Exception {
     if(depth>4)throw new IllegalArgumentException("اشتراک بیش از حد تودرتو است");
     String body = ImportText.clean(text);
+    if(body.startsWith("<")){
+      java.util.regex.Matcher links=java.util.regex.Pattern.compile("(?i)(?:vless|vmess|trojan|ss|hy2|hysteria2|tuic|dnstt|wireguard|wg|ssh|anytls|hysteria|socks5?|socks4|https?)://[^\\s\"'<>`]+").matcher(body);
+      StringBuilder extracted=new StringBuilder();
+      while(links.find()){
+        String link=links.group().replace("&amp;","&");
+        // Web pages also contain ordinary navigation links. Only proxy HTTP links carry credentials.
+        if(link.matches("(?is)^https?://.*")&&!link.substring(link.indexOf("://")+3).contains("@"))continue;
+        extracted.append(link).append('\n');
+      }
+      body=extracted.toString();
+    }
     List<Profile> out = new ArrayList<>();
     Set<String> ids = new HashSet<>();
     if (WireGuardConfig.document(body) || body.matches("(?is).*\\bremote\\s+\\S+.*") && (body.contains("client") || body.contains("dev tun")))

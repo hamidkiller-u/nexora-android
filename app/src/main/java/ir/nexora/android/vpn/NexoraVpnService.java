@@ -17,6 +17,7 @@ import tunnel.Tunnel;
 
 public final class NexoraVpnService extends VpnService {
   public static final String BEST = "ir.nexora.android.BEST";
+  public static final String PROFILE_ID = "profileId";
   private boolean coreLeased;
   private int latestStartId;
   private final Handler lifecycle = new Handler(Looper.getMainLooper());
@@ -55,6 +56,7 @@ public final class NexoraVpnService extends VpnService {
   public int onStartCommand(Intent intent, int flags, int startId) {
     latestStartId = startId;
     if (intent != null && STOP.equals(intent.getAction())) {
+      if(phase.equals("stopping")||phase.equals("idle"))return START_NOT_STICKY;
       QualityTester.cancelled = true;
       int token = generation.incrementAndGet();
       state("stopping", "");
@@ -79,6 +81,15 @@ public final class NexoraVpnService extends VpnService {
       return START_NOT_STICKY;
     }
     boolean findingBest = intent != null && BEST.equals(intent.getAction());
+    Profile selectedAtStart=null;
+    try {
+      Store source=Store.get(this);
+      if(intent!=null&&intent.hasExtra(PROFILE_ID)){
+        String id=intent.getStringExtra(PROFILE_ID);
+        for(Profile p:source.snapshot())if(p.id.equals(id)){selectedAtStart=p;break;}
+      }else selectedAtStart=source.selected();
+    } catch(Exception ignored) {}
+    final Profile requested=selectedAtStart;
     if (findingBest && searchingBest && phase.equals("connecting")) return START_NOT_STICKY;
     if (!findingBest && (phase.equals("connecting") || phase.equals("connected") || phase.equals("ready")))
       return START_NOT_STICKY;
@@ -96,12 +107,12 @@ public final class NexoraVpnService extends VpnService {
       if (token != generation.get()) return;
       bestAttempts = 0;
       bestMode = findingBest;
-      connect(token);
+      connect(token,requested);
     });
     return START_NOT_STICKY;
   }
 
-  private void connect(int token) {
+  private void connect(int token,Profile requested) {
     ScheduledFuture<?> searchLimit = null;
     try {
       if (!bestMode) cleanup();
@@ -125,7 +136,7 @@ public final class NexoraVpnService extends VpnService {
         candidates=BestServerPlan.withFallback(profiles,fresh);
         if(candidates.isEmpty())throw new IOException("No native profile");
       } else {
-        Profile selected = store.selected();
+        Profile selected = requested;
         if (selected == null || !selected.nativeExecutable()) throw new IOException("No native profile");
         candidates.add(selected);
         candidates.add(selected); // One bounded retry handles a transient startup/network failure.
@@ -139,13 +150,14 @@ public final class NexoraVpnService extends VpnService {
         }
       }, 90, TimeUnit.SECONDS);
       Throwable last = new IOException("No working server");
+      String selectionOwner=requested==null?"":requested.id;
       for (int index = 0; index < candidates.size(); index++) {
         if (cancelled(token)) return;
         if (SystemClock.elapsedRealtime() >= searchDeadline) break;
         Profile p = candidates.get(index);
-        store.select(p);
+        if(bestMode&&store.selectIfCurrent(selectionOwner,p))selectionOwner=p.id;
         bestAttempts = index + 1;
-        String name = CountryNames.label(p.name, store.prefs.getBoolean("translateNames", true), Language.english);
+        String name = CountryNames.profileLabel(p, store.prefs.getBoolean("translateNames", true), Language.english);
         state("connecting", Language.tr("تلاش اتصال ", "Connecting ") + bestAttempts + " / " + candidates.size() + " · " + name);
         attemptExpired = false;
         java.util.concurrent.atomic.AtomicBoolean waiting = new java.util.concurrent.atomic.AtomicBoolean(true);
@@ -262,10 +274,9 @@ public final class NexoraVpnService extends VpnService {
                   if (recoveryAttempts++ < 2) {
                     int recoveryToken=generation.incrementAndGet();
                     cleanup();
-                    store.select(p);
                     bestMode=false;
                     state("connecting",Language.tr("بازیابی اتصال…", "Reconnecting…"));
-                    worker.execute(()->connect(recoveryToken));
+                    worker.execute(()->connect(recoveryToken,p));
                     return;
                   }
                   generation.incrementAndGet();
@@ -385,7 +396,7 @@ public final class NexoraVpnService extends VpnService {
   }
 
   private Notification notification(String text) {
-    text=CountryNames.label(text,getSharedPreferences("settings",MODE_PRIVATE).getBoolean("translateNames",true),Language.english);
+    text=CountryNames.profileLabel(new Profile("",text,"","",0),getSharedPreferences("settings",MODE_PRIVATE).getBoolean("translateNames",true),Language.english);
     PendingIntent open =
         PendingIntent.getActivity(
             this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);

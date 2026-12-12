@@ -28,7 +28,7 @@ public final class ProfileProbe implements AutoCloseable {
   public ProfileProbe(Context context,BooleanSupplier abort,int slot) throws Exception {
     app=context.getApplicationContext();aborted=abort;
     if(Looper.myLooper()==Looper.getMainLooper())throw new IllegalStateException("PROBE_ON_MAIN");
-    bound=app.bindService(new Intent(app,slot==1?ProbeServiceTwo.class:slot==2?ProbeServiceThree.class:ProbeService.class),connection,Context.BIND_AUTO_CREATE);
+    bound=app.bindService(new Intent(app,slot==1?ProbeServiceTwo.class:slot==2?ProbeServiceThree.class:ProbeService.class),connection,Context.BIND_AUTO_CREATE|Context.BIND_IMPORTANT);
     try {
       long limit=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
       while(bound&&!ready.await(100,TimeUnit.MILLISECONDS)) {

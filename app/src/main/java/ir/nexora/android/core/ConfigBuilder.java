@@ -65,6 +65,12 @@ public final class ConfigBuilder {
       outs.put(new JSONObject().put("tag", "block").put("protocol", "blackhole"));
     if (!tags.contains("dns-out"))
       outs.put(new JSONObject().put("tag", "dns-out").put("protocol", "dns"));
+    // Some providers pass TCP while dropping UDP. DNS must not depend on their UDP relay.
+    String proxyTag=outs.getJSONObject(0).optString("tag","nexora-proxy");
+    outs.getJSONObject(0).put("tag",proxyTag);
+    for(int i=0;i<outs.length();i++)if(outs.getJSONObject(i).optString("tag").equals("dns-out"))
+      outs.getJSONObject(i).put("settings",new JSONObject().put("network","tcp").put("address",dns).put("port",53))
+          .put("proxySettings",new JSONObject().put("tag",proxyTag));
     if (fragmentTls && supportsTlsFragment(p)) {
       JSONObject proxy = null;
       for (int i = 0; i < outs.length(); i++) {

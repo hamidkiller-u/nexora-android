@@ -13,7 +13,7 @@ public class ProbeService extends Service {
   private final IProfileProbe.Stub binder = new IProfileProbe.Stub() {
     public synchronized int[] measureBatch(String config,int[] ports) {
       int[] values=new int[ports.length];java.util.Arrays.fill(values,-1);
-      java.util.concurrent.ExecutorService workers=java.util.concurrent.Executors.newFixedThreadPool(Math.max(1,Math.min(ports.length,32)));
+      java.util.concurrent.ExecutorService workers=java.util.concurrent.Executors.newFixedThreadPool(Math.max(1,Math.min(ports.length,6)));
       try {
         CoreRuntime.initialize(ProbeService.this);Tunnel.start(config);
         java.util.List<java.util.concurrent.Future<Integer>> calls=new java.util.ArrayList<>();
