@@ -1,3 +1,5 @@
+> Historical record for the build described below. For current development and release information, see [DEVELOPMENT.md](DEVELOPMENT.md) and [revision216-fa.md](revision216-fa.md).
+
 # Android 2.2 / build 203 — current verification
 
 See `UI-REFRESH-fa.md` for the current changes, tests, teaser and remaining limits. Website/GitHub publication was not performed.

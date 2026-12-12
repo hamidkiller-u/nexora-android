@@ -1,3 +1,5 @@
+> Historical record for the build described below. For current development and release information, see [DEVELOPMENT.md](DEVELOPMENT.md) and [revision216-fa.md](revision216-fa.md).
+
 # Android2.4.2 build208 — LOCAL TEST ONLY
 
 Historical local-test record: the user subsequently authorized publication. See BUILD208-VALIDATION.md for the release status.

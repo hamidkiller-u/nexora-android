@@ -1,3 +1,5 @@
+> Historical record for the build described below. For current development and release information, see [DEVELOPMENT.md](DEVELOPMENT.md) and [revision216-fa.md](revision216-fa.md).
+
 # Android 2.3.1 / build 205 validation
 
 - Signed release, debug build, unit tests and lint completed locally.
@@ -11,4 +13,4 @@
 
 ## Website publication
 
-The shared `nexora` Worker includes Windows. Never deploy the standalone Android website over it. Release assets use the separate `nexora-android-downloads` Worker. Shared-site changes must start from a fresh production bundle, retain assets, preserve Windows modules and markup, and check for concurrent deployment. `scripts/update-android-site.py` patches only Android presentation in that snapshot.
+The shared `nexora` Worker includes Windows. Never deploy the standalone Android website over it. Release assets use the separate `nexora-android-downloads` Worker. Shared-site changes must start from a fresh production bundle, retain assets, preserve Windows modules and markup, and check for concurrent deployment. The old `scripts/update-android-site.py` is a historical, version-specific helper; do not run it for current releases.

@@ -1,3 +1,5 @@
+> Historical record for the build described below. For current development and release information, see [DEVELOPMENT.md](DEVELOPMENT.md) and [revision216-fa.md](revision216-fa.md).
+
 # Build 204 validation
 
 - 57 JVM tests passed (including proxy fallback, persisted ping and failed ping retention).

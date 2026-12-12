@@ -1,3 +1,5 @@
+> Historical record for the build described below. For current development and release information, see [DEVELOPMENT.md](DEVELOPMENT.md) and [revision216-fa.md](revision216-fa.md).
+
 # Android 2.4.1 / build 207
 
 ## Best server and ping

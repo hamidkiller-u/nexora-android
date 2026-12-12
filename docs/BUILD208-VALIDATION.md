@@ -1,3 +1,5 @@
+> Historical record for the build described below. For current development and release information, see [DEVELOPMENT.md](DEVELOPMENT.md) and [revision216-fa.md](revision216-fa.md).
+
 # Android2.4.2 / build208 publication
 
 Publication authorized by the user after local review on2026-12-06. The exact tested APK is reused without rebuilding: 88,528,643 bytes, SHA256 `80193db2a7d89ebaef8aca7b47e1c399fd0e1863dbc6c492f855504f362fd259`. Signing matches203–207.
