@@ -1,46 +1,45 @@
 <div align="center">
 
+<img src="site/assets/mark.png" width="80" alt="Nexora" />
+
 # Nexora for Android
 
-**Your configurations. Your connection.**
+Your configurations. Your connection.
 
-[فارسی](README_fa.md) · **English**
+**Version 2.5.12**
 
-[**Download APK · 2.5.12**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-Android-2.5.12-build222.apk) · [All releases](https://github.com/hamidkiller-u/nexora-android/releases) · [Website](https://hamidgogoli.ir)
+[**Download APK**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-Android-2.5.12-build222.apk) · [Website](https://hamidgogoli.ir) · [Releases](https://github.com/hamidkiller-u/nexora-android/releases)
+
+**English** · [فارسی](README_fa.md)
 
 </div>
 
-## Download
+---
 
-| Platform | Architecture | Download |
+## Everything in one place
+
+Import your configurations, choose a server and connect. Nexora brings subscriptions, profiles and connection settings together in a Persian and English interface.
+
+| Manage | Connect | Personalise |
 | --- | --- | --- |
-| Android 7.0 and later | ARM64 / ARMv8 and ARMv7 | [**Universal APK — 2.5.12 · build 222**](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-Android-2.5.12-build222.apk) |
+| Import links, QR codes and files | Check latency for one server or a group | Choose from eleven themes |
+| Search, groups and favourites | Set per-app routes and custom DNS | Switch between Persian and English |
+| Transfer selected profiles with QR Sync | Use VPN or local proxy mode | View traffic and use connection widgets |
 
-One APK includes both `arm64-v8a` and `armeabi-v7a`. You do not need to build the source or choose an architecture. This Android package does not support iOS, Windows, macOS, Linux or x86-only Android devices.
+## Get started
 
-## Features
+1. [Download the APK](https://github.com/hamidkiller-u/nexora-android/releases/download/v2.5.12-build222/Nexora-Android-2.5.12-build222.apk) and open it on your Android device.
+2. Allow installation from your browser or file manager when prompted.
+3. Import a valid configuration or subscription, select a server and approve the VPN permission.
 
-- Import configurations and subscriptions from links, QR codes, clipboard and files.
-- Organise profiles with groups, favourites, search and individual or batch latency checks.
-- Built-in VPN engines, per-app routing, custom DNS and a local proxy mode.
-- Transfer selected profiles and subscription links with QR Sync.
-- Persian and English interfaces, eleven themes, widgets and traffic statistics.
-- Signed in-app updates with verified downloads and Android installation confirmation.
+**Android 7.0 and later · ARM64 and ARMv7 · One APK**
 
-## Install
+Nexora uses the servers you add. Bring your own configuration or subscription.
 
-1. Download the APK above and open it on your Android device.
-2. Allow installation from your browser or file manager if Android requests it.
-3. Import your own valid configuration or subscription, then approve the VPN connection.
+## Version 2.5.12
 
-Android may ask to scan the app. Installation and connectivity depend on device policy, Android compatibility, and your server configuration. Physical ARM devices and every Android variant have not all been tested.
-
-## What's new in 2.5.12
-
-Improved country-name translation and real subscription titles with optional custom names. Server lists respond immediately to navigation and repeated taps. DNS uses the internal TCP proxy route. Direct, verified delta updates are available for earlier builds. Updates retain the existing application ID and signing certificate.
+Improved country and subscription names, smoother server-list navigation and improved DNS handling.
 
 ## Source and support
 
-The repository contains the application source. [Browse this release's source](https://github.com/hamidkiller-u/nexora-android/tree/v2.5.12-build222), use GitHub's **Source code** downloads under each release, or [report a problem](https://github.com/hamidkiller-u/nexora-android/issues).
-
-License: [GPL-3.0](LICENSE). Release downloads contain installation APKs and source only; promotional media and development build artifacts are not included.
+[Source code](https://github.com/hamidkiller-u/nexora-android/tree/v2.5.12-build222) · [Report an issue](https://github.com/hamidkiller-u/nexora-android/issues) · [GPL-3.0](LICENSE)
