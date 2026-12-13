@@ -64,10 +64,6 @@
 .android-cinema#teaser .android-film-caption p { font-size: 14px; max-width: 700px; margin: 0; color: #beb6a8; }
 .android-film-caption > span { font: 11px monospace; letter-spacing: 2px; white-space: nowrap; color: #b7a88c; direction: ltr; }
 .android-platform#android-download { background: radial-gradient(at 20% 0, #51401b44, transparent 70%), #161512; border-color: #ad87476b; scroll-margin-top: 35px; }
-.android-platform#android-download h3 { font-size: 40px; margin-bottom: 16px; }
-#android-download .android-compatibility { font-size: 14px; line-height: 1.9; }
-#android-download .android-compatibility strong { font-size: 15px; font-weight: 500; color: var(--ink); }
-#android-download .android-github, #android-download .android-source-link { margin-top: 12px; }
 @keyframes android-float { 50% { transform: translateY(-12px) rotate(-3deg) rotateY(-5deg); } }
 @media (max-width: 900px) {
   .android-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -96,3 +92,19 @@
   .android-film-caption > span { display: block; margin-top: 12px; font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .android-hero-phone { animation: none; } }
+
+/* Shared sizing keeps both download cards and their actions aligned. */
+.platforms > .platform {
+  display: grid;
+  grid-template-rows: 34px 40px 88px 54px 54px;
+  row-gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.platforms .platform-top { margin: 0; }
+.platforms .platform h3 { margin: 0; font-size: 28px; line-height: 40px; }
+.platforms .platform > p { margin: 0; min-height: 0; font-size: 13px; line-height: 1.9; }
+.platforms .android-compatibility strong { display: inline-block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.platforms .platform .button { margin: 0; min-height: 54px; padding-inline: 18px; font-size: 13px; }
+.platforms .platform .secondary { border: 1px solid #635037; background: transparent; color: #e7d6b4; }
+.platforms .platform .badge { white-space: nowrap; }
